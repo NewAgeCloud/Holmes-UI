@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 180" role="img" aria-labelledby="title desc">
+  <title id="title">Holmes UI</title>
+  <desc id="desc">Holmes UI observability desk logo</desc>
+  <defs>
+    <mask id="logo-mask-head">
+      <rect x="650" y="180" width="350" height="400" fill="#fff"/>
+      <circle cx="865.35" cy="308.5" r="62.78" fill="#000" stroke="#000" stroke-width="29"/>
+    </mask>
+    <mask id="logo-mask-left-body">
+      <rect x="650" y="180" width="350" height="400" fill="#fff"/>
+      <path d="M672.5 207.5C680 232 704 247 738 258C758 265 772 274 782 286" fill="none" stroke="#000" stroke-width="28" stroke-linecap="round"/>
+    </mask>
+    <mask id="logo-mask-left-eye">
+      <rect x="650" y="180" width="350" height="400" fill="#fff"/>
+      <path d="M672.5 207.5C680 232 704 247 738 258C758 265 772 274 782 286" fill="none" stroke="#000" stroke-width="28" stroke-linecap="round"/>
+      <circle cx="865.35" cy="308.5" r="62.78" fill="#000" stroke="#000" stroke-width="29"/>
+      <path d="M777.2 354.5L797.7 394.3L812.8 373.2" fill="none" stroke="#000" stroke-width="25" stroke-linecap="round" stroke-linejoin="round"/>
+    </mask>
+    <mask id="logo-mask-beak">
+      <rect x="650" y="180" width="350" height="400" fill="#fff"/>
+      <circle cx="865.35" cy="308.5" r="62.78" fill="#000" stroke="#000" stroke-width="27"/>
+    </mask>
+    <mask id="logo-mask-curves">
+      <rect x="650" y="180" width="350" height="400" fill="#fff"/>
+      <path d="M672.3 558.9H687.5A83.5 83.5 0 0 0 687.5 391.9H672.3Z" fill="#000" stroke="#000" stroke-width="31" stroke-linejoin="round"/>
+      <circle cx="865.35" cy="308.5" r="62.78" fill="#000" stroke="#000" stroke-width="30"/>
+      <line x1="909.74" y1="352.89" x2="970.5" y2="413.65" stroke="#000" stroke-width="31" stroke-linecap="round"/>
+    </mask>
+  </defs>
+
+  <g transform="matrix(.42 0 0 .42 -276 -80)" fill="none" stroke-width="13" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#198FEE" mask="url(#logo-mask-head)">
+      <path d="M706 247C738 214 772 207.5 804 207.5C842 207.5 874 221 898 248"/>
+      <path d="M896 246C910 236 920 223 926.5 207.5"/>
+    </g>
+    <path d="M672.5 207.5C680 232 704 247 738 258C758 265 772 274 782 286" stroke="#198FEE"/>
+    <g stroke="#198FEE" mask="url(#logo-mask-left-body)">
+      <path d="M698 250C681 268 672.3 292 672.3 322V558.9H687.5A83.5 83.5 0 0 0 687.5 391.9H672.3"/>
+    </g>
+    <circle cx="746.2" cy="316.97" r="51.45" stroke="#fff" mask="url(#logo-mask-left-eye)"/>
+    <path d="M754.55 297.56A19.9 19.9 0 1 0 767.03 313.48A11.2 11.2 0 0 1 754.55 297.56Z" fill="#fff" stroke="none"/>
+    <g mask="url(#logo-mask-curves)">
+      <path d="M903.4 378A163.6 163.6 0 0 1 730 558.5" stroke="#fff"/>
+      <path d="M871.3 410.2A117.4 117.4 0 0 1 765 524" stroke="#FFB800"/>
+    </g>
+    <path d="M777.2 354.5L797.7 394.3L812.8 373.2" stroke="#FFB800" mask="url(#logo-mask-beak)"/>
+    <path d="M866.7 270.1A38.4 38.4 0 0 1 903.7 309.8" stroke="#198FEE"/>
+    <circle cx="865.35" cy="308.5" r="62.78" stroke="#FFB800"/>
+    <line x1="909.74" y1="352.89" x2="970.5" y2="413.65" stroke="#FFB800"/>
+  </g>
+
+  <g transform="matrix(.7 0 0 .7 -179 -351)">
+    <path fill="#fff" d="M470.1 615.8H489.4V648H525.2V615.8H544.5V697.8H525.2V665.6H489.4V697.8H470.1Z"/>
+    <ellipse cx="601.95" cy="657.1" rx="34.3" ry="33.2" fill="none" stroke="#fff" stroke-width="18.8"/>
+    <path fill="#fff" d="M659.4 615.8H678.7V680.2H717.4V697.8H659.4Z"/>
+    <path fill="#fff" d="M729.1 615.8H749.2L774.8 661.5L800.4 615.8H820.5V697.8H801.8V646.5L782.8 680.5H766.8L747.8 646.5V697.8H729.1Z"/>
+    <path fill="#fff" d="M839.3 615.8H901.5V633H858.6V648.4H895.5V665H858.6V680.6H902.6V697.8H839.3Z"/>
+    <path fill="none" stroke="#fff" stroke-width="18.5" stroke-linecap="butt" d="M973.5 630.5C966.5 624.8 956.8 623.5 945.5 623.5C931 623.5 922.5 629.2 922.5 638C922.5 647.5 933.5 651.2 947.5 655.2C963.5 659.8 970 665.5 970 675.5C970 685.5 960 690.5 944.5 690.5C931.5 690.5 920.8 687.2 914.5 680.5"/>
+    <path fill="#198FEE" d="M1022.1 615.8H1041.4V661.5C1041.4 674.5 1048 681.6 1058.15 681.6C1068.3 681.6 1074.9 674.5 1074.9 661.5V615.8H1094.2V662.5C1094.2 685.5 1079.8 699.6 1058.15 699.6C1036.5 699.6 1022.1 685.5 1022.1 662.5Z"/>
+    <path fill="#198FEE" d="M1111.1 615.8H1130.4V697.8H1111.1Z"/>
+  </g>
+</svg>

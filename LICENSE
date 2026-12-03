@@ -1,0 +1,143 @@
+INTERNAL-USE & MAINTENANCE LICENSE — HOLMES-UI
+Version 1.0, January 10, 2027
+
+Copyright (c) 2027 NewAgeCloud (EURL — SIREN [SIREN]).
+All rights reserved.
+
+IMPORTANT: This is a proprietary, source-available license, not an open-source
+license (as defined by the Open Source Initiative). While it permits free
+internal deployment and internal maintenance by end-user organizations, it
+strictly prohibits external redistribution, commercial resale, or third-party
+hosting/SaaS offerings.
+
+1. DEFINITIONS
+
+"Software" means Holmes-UI, including its source code, build scripts,
+configuration files, documentation, user interfaces, graphical elements, and
+container definitions, in the specific version(s) published by the Licensor
+under this license.
+
+"Licensor" means NewAgeCloud, a French company (EURL)
+registered under SIREN [SIREN], owner of all intellectual property rights in
+the Software.
+
+"You" (or "Licensee") means the individual or single legal entity exercising
+permissions granted by this license.
+
+"Internal Use" means use of the Software solely by Your own employees and
+authorized on-site/remote contractors to support Your internal IT operations
+and infrastructure, excluding any provision of the Software to external clients
+or third parties.
+
+2. LICENSE GRANT (FREE INTERNAL DEPLOYMENT & MAINTENANCE)
+
+Subject to Your strict compliance with the terms and restrictions of this
+license, the Licensor grants You a perpetual (for the specific version licensed
+hereunder), worldwide, royalty-free, non-exclusive, non-transferable, and
+non-sublicensable license to:
+
+a) Download, install, and run the Software for private evaluation or Internal
+   Use;
+b) Mirror or store copies of the Software source code in Your private,
+   access-controlled internal version-control system (e.g., private GitLab/
+   GitHub), and build or cache container images in Your private internal
+   container registries, strictly as necessary for Internal Use, security
+   auditing, and internal continuity;
+c) Modify, patch, debug, adapt, or extend Your internal copy of the Software
+   ("Internal Modifications") solely for Your Internal Use and ongoing internal
+   maintenance.
+
+3. RESTRICTIONS
+
+Unless You obtain a separate prior written agreement from the Licensor, You
+must NOT:
+
+- Redistribute, publish, share, sell, rent, lease, lend, assign, or sublicense
+  the Software or any Internal Modifications to any third party, whether in
+  source, binary, archive, or container form, or via any public repository;
+- Offer, host, or provide access to the Software (modified or unmodified) to
+  third parties as a Software-as-a-Service (SaaS), managed service, MSP
+  offering, cloud marketplace product, consulting deliverable, or white-label
+  solution;
+- Incorporate any part of the Software into a commercial product, external
+  service, or open-source project distributed or made accessible outside Your
+  legal entity;
+- Remove, obscure, or alter any copyright, trademark, attribution, or license
+  notices contained in the Software (which must be preserved in all internal
+  copies and Internal Modifications);
+- Use the Licensor's name, trade names, or trademarks to endorse or promote
+  any product or service without prior written consent; or
+- Claim ownership of the Software or represent it as free/open-source software
+  (FOSS).
+
+4. CONTINUITY & FUTURE VERSIONS
+
+The rights granted in Section 2 for a specific version published under this
+license are irrevocable as long as You comply with this license, even if the
+Licensor later closes its public repository or ceases public maintenance.
+
+The Licensor has no obligation to provide maintenance, support, updates, or bug
+fixes under this license. The Licensor reserves the right, at its sole
+discretion, to release future versions, enterprise editions, plugins, or
+support services under different license terms or paid commercial subscriptions.
+
+5. CONTRIBUTIONS
+
+If You voluntarily submit any patch, pull request, bug fix, or suggestion
+("Contribution") to the Licensor, You hereby grant the Licensor a perpetual,
+worldwide, irrevocable, royalty-free, transferable, and sublicensable license
+to use, reproduce, modify, incorporate, distribute, and commercialize that
+Contribution as part of the Software or any future commercial/open edition,
+without any compensation or restriction.
+
+6. THIRD-PARTY DEPENDENCIES
+
+Third-party libraries and open-source components referenced or used by the
+Software remain governed by their respective licenses. Nothing in this license
+limits Your rights under, or grants You rights that supersede, those third-party
+licenses.
+
+7. INTELLECTUAL PROPERTY & OWNERSHIP
+
+The Software is licensed, not sold. Except for the limited rights expressly
+granted in Section 2, the Licensor retains all right, title, and interest,
+including all copyright and intellectual property rights, in and to the
+Software. Providing or deploying the Software within a client environment does
+not constitute a "work made for hire" or an assignment of intellectual property
+under any service or consulting contract, unless expressly agreed in a separate
+document signed by the Licensor specifically referencing "Holmes-UI".
+
+8. DISCLAIMER OF WARRANTIES
+
+TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, THE SOFTWARE IS PROVIDED
+"AS IS" AND "AS AVAILABLE", WITHOUT WARRANTY OF ANY KIND, EXPRESS, IMPLIED, OR
+STATUTORY, INCLUDING WITHOUT LIMITATION ANY WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, SECURITY, RELIABILITY, OR NON-INFRINGEMENT.
+YOU ASSUME ALL RISKS ASSOCIATED WITH INTERNAL USE AND MODIFICATIONS.
+
+9. LIMITATION OF LIABILITY
+
+TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, IN NO EVENT SHALL THE
+LICENSOR BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR
+PUNITIVE DAMAGES, OR ANY LOSS OF PROFITS, REVENUE, DATA, OR SYSTEMS
+AVAILABILITY ARISING OUT OF OR RELATED TO THIS LICENSE OR THE USE OF THE
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGES.
+
+10. TERMINATION
+
+This license terminates automatically and immediately if You breach any of its
+terms (in particular Section 3). Upon termination, You must immediately cease
+all use of the Software and destroy all copies (including internal repository
+mirrors and container images) in Your possession or control. Sections 3, 5, 7,
+8, 9, 10, and 11 shall survive termination.
+
+11. GOVERNING LAW AND JURISDICTION
+
+This license shall be governed by and construed in accordance with the laws of
+France, excluding its conflict-of-law rules and the United Nations Convention
+on Contracts for the International Sale of Goods (CISG). Any dispute arising
+out of or in connection with this license shall be submitted to the exclusive
+jurisdiction of the competent courts of France.
+
+Contact & Commercial Inquiries:
+Official Repository: https://github.com/NewAgeCloud/Holmes-UI

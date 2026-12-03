@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="650 180 350 400" role="img" aria-labelledby="title">
+  <title id="title">Holmes UI</title>
+  <defs>
+    <mask id="mask-head" maskUnits="userSpaceOnUse" x="650" y="180" width="350" height="400"><rect x="650" y="180" width="350" height="400" fill="#fff"/><circle cx="865.35" cy="308.50" r="62.78" fill="#000" stroke="#000" stroke-width="29"/></mask>
+    <mask id="mask-left-body" maskUnits="userSpaceOnUse" x="650" y="180" width="350" height="400"><rect x="650" y="180" width="350" height="400" fill="#fff"/><path d="M672.5 207.5C680 232 704 247 738 258C758 265 772 274 782 286" fill="none" stroke="#000" stroke-width="28" stroke-linecap="round"/></mask>
+    <mask id="mask-left-eye" maskUnits="userSpaceOnUse" x="650" y="180" width="350" height="400"><rect x="650" y="180" width="350" height="400" fill="#fff"/><path d="M672.5 207.5C680 232 704 247 738 258C758 265 772 274 782 286" fill="none" stroke="#000" stroke-width="28" stroke-linecap="round"/><circle cx="865.35" cy="308.50" r="62.78" fill="#000" stroke="#000" stroke-width="29"/><path d="M777.2 354.5L797.7 394.3L812.8 373.2" fill="none" stroke="#000" stroke-width="25" stroke-linecap="round" stroke-linejoin="round"/></mask>
+    <mask id="mask-beak" maskUnits="userSpaceOnUse" x="650" y="180" width="350" height="400"><rect x="650" y="180" width="350" height="400" fill="#fff"/><circle cx="865.35" cy="308.50" r="62.78" fill="#000" stroke="#000" stroke-width="27"/></mask>
+    <mask id="mask-curves" maskUnits="userSpaceOnUse" x="650" y="180" width="350" height="400"><rect x="650" y="180" width="350" height="400" fill="#fff"/><path d="M672.3 558.9H687.5A83.5 83.5 0 0 0 687.5 391.9H672.3Z" fill="#000" stroke="#000" stroke-width="31" stroke-linejoin="round"/><circle cx="865.35" cy="308.50" r="62.78" fill="#000" stroke="#000" stroke-width="30"/><line x1="909.74" y1="352.89" x2="970.50" y2="413.65" stroke="#000" stroke-width="31" stroke-linecap="round"/></mask>
+  </defs>
+  <g fill="none" stroke-width="13" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#198FEE" mask="url(#mask-head)"><path d="M706 247C738 214 772 207.5 804 207.5C842 207.5 874 221 898 248"/><path d="M896 246C910 236 920 223 926.5 207.5"/></g>
+    <path d="M672.5 207.5C680 232 704 247 738 258C758 265 772 274 782 286" stroke="#198FEE"/>
+    <g stroke="#198FEE" mask="url(#mask-left-body)"><path d="M698 250C681 268 672.3 292 672.3 322V558.9H687.5A83.5 83.5 0 0 0 687.5 391.9H672.3"/></g>
+    <circle cx="746.20" cy="316.97" r="51.45" stroke="#fff" mask="url(#mask-left-eye)"/>
+    <path d="M754.55 297.56A19.9 19.9 0 1 0 767.03 313.48A11.2 11.2 0 0 1 754.55 297.56Z" fill="#fff" stroke="none"/>
+    <g mask="url(#mask-curves)"><path d="M903.4 378A163.6 163.6 0 0 1 730 558.5" stroke="#fff"/><path d="M871.3 410.2A117.4 117.4 0 0 1 765 524" stroke="#FFB800"/></g>
+    <path d="M777.2 354.5L797.7 394.3L812.8 373.2" stroke="#FFB800" mask="url(#mask-beak)"/>
+    <path d="M866.7 270.1A38.4 38.4 0 0 1 903.7 309.8" stroke="#198FEE"/>
+    <circle cx="865.35" cy="308.50" r="62.78" stroke="#FFB800"/>
+    <line x1="909.74" y1="352.89" x2="970.50" y2="413.65" stroke="#FFB800"/>
+  </g>
+</svg>

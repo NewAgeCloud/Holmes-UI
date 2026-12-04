@@ -179,7 +179,7 @@ async def chat_stream(request: ChatRequest) -> StreamingResponse:
     if existing is None and request.message:
         await database.create_conversation(conversation_id, request.message, model)
     history = await database.get_raw_history(conversation_id)
-    ask = request.message or next(
+    ask = "" if request.tool_decisions else request.message or next(
         (message["content"] for message in reversed((existing or {}).get("messages", [])) if message["role"] == "user"),
         "Continue",
     )

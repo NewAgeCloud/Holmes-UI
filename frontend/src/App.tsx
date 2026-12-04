@@ -291,7 +291,14 @@ function App() {
         const payload = frame.data
         if (frame.event === 'start_tool_calling') {
           const step: ToolStep = { id: eventToolId(payload), name: eventName(payload), status: 'running', start: payload, startedAt: Date.now() }
-          setMessages((current) => current.map((item) => item.id === assistantId ? { ...item, tool_calls: [...(item.tool_calls ?? []), step] } : item))
+          setMessages((current) => current.map((item) => {
+            if (item.id !== assistantId) return item
+            const tools = [...(item.tool_calls ?? [])]
+            const index = step.id ? tools.findIndex((tool) => tool.id === step.id && (tool.status === 'approved' || tool.status === 'denied')) : -1
+            if (index < 0) tools.push(step)
+            else tools[index] = { ...tools[index], ...step, approval: undefined }
+            return { ...item, tool_calls: tools }
+          }))
         } else if (frame.event === 'tool_calling_result') {
           const toolId = eventToolId(payload)
           const result = payload && typeof payload === 'object' && 'result' in payload ? payload.result : payload
@@ -303,7 +310,9 @@ function App() {
             const tools = [...(item.tool_calls ?? [])]
             let index = -1
             for (let cursor = tools.length - 1; cursor >= 0; cursor -= 1) {
-              if (tools[cursor].status === 'running' && (!toolId || tools[cursor].id === toolId)) {
+              if (toolId
+                ? tools[cursor].id === toolId && ['running', 'approved', 'denied'].includes(tools[cursor].status)
+                : tools[cursor].status === 'running') {
                 index = cursor
                 break
               }

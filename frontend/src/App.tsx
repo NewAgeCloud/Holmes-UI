@@ -27,13 +27,14 @@ import {
   X,
 } from 'lucide-react'
 import { apiFetch } from './api'
-import type { AppSettings, Conversation, Health, Message, ToolStep } from './types'
+import type { AppSettings, Conversation, Health, Message, PendingApproval, ToolStep } from './types'
 
 const GrafanaResult = lazy(() => import('./GrafanaResult'))
 
 type DeviceFlow = { device_code: string; user_code: string; verification_uri: string; interval: number; expires_in: number }
 type CopilotStatus = { connected: boolean; expired?: boolean }
 type StreamFrame = { event: string; data: unknown }
+type ToolDecision = { tool_call_id: string; approved: boolean; feedback?: string }
 
 function eventText(value: unknown): string {
   if (typeof value === 'string') return value
@@ -62,6 +63,20 @@ function eventToolId(value: unknown): string | undefined {
   if (typeof data.tool_call_id === 'string') return data.tool_call_id
   if (typeof data.id === 'string') return data.id
   return eventToolId(data.tool_call ?? data.data ?? data.tool_call_data)
+}
+
+function eventApprovals(value: unknown): PendingApproval[] {
+  if (!value || typeof value !== 'object' || !('pending_approvals' in value)) return []
+  const approvals = (value as { pending_approvals?: unknown }).pending_approvals
+  if (!Array.isArray(approvals)) return []
+  return approvals.filter((item): item is PendingApproval => Boolean(item && typeof item === 'object' &&
+    'tool_call_id' in item && typeof item.tool_call_id === 'string' &&
+    'tool_name' in item && typeof item.tool_name === 'string')).map((item) => ({
+    tool_call_id: item.tool_call_id,
+    tool_name: item.tool_name,
+    description: typeof item.description === 'string' ? item.description : '',
+    params: item.params ?? {},
+  }))
 }
 
 function parseFrame(block: string): StreamFrame | null {
@@ -221,18 +236,32 @@ function App() {
     }
   }
 
-  async function sendMessage(value = draft) {
+  async function sendMessage(value = draft, toolDecisions?: ToolDecision[], resumeAssistantId?: string) {
     const text = value.trim()
-    if (!text || streaming) return
+    if ((!text && !toolDecisions?.length) || streaming) return
+    if (toolDecisions?.length && !selectedId) {
+      setError('Cette approbation ne peut pas être reprise sans conversation active.')
+      return
+    }
     const model = activeModel
     setDraft('')
     setError('')
-    const userId = crypto.randomUUID()
-    const assistantId = crypto.randomUUID()
-    setMessages((current) => [...current,
-      { id: userId, role: 'user', content: text },
-      { id: assistantId, role: 'assistant', content: '', tool_calls: [] },
-    ])
+    const assistantId = resumeAssistantId ?? crypto.randomUUID()
+    if (resumeAssistantId && toolDecisions) {
+      setMessages((current) => current.map((item) => item.id === resumeAssistantId ? {
+        ...item,
+        tool_calls: (item.tool_calls ?? []).map((tool) => {
+          const decision = toolDecisions.find((entry) => entry.tool_call_id === tool.id)
+          return decision ? { ...tool, status: decision.approved ? 'approved' : 'denied', approval: undefined } : tool
+        }),
+      } : item))
+    } else {
+      const userId = crypto.randomUUID()
+      setMessages((current) => [...current,
+        { id: userId, role: 'user', content: text },
+        { id: assistantId, role: 'assistant', content: '', tool_calls: [] },
+      ])
+    }
     const abortController = new AbortController()
     controller.current = abortController
     setStreaming(true)
@@ -242,8 +271,9 @@ function App() {
         headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
         body: JSON.stringify({
           conversation_id: selectedId,
-          message: text,
+          message: text || undefined,
           model,
+          tool_decisions: toolDecisions,
         }),
         signal: abortController.signal,
       })
@@ -310,8 +340,22 @@ function App() {
           setMessages((current) => current.map((item) => item.id === assistantId ? { ...item, content: `**Erreur :** ${message}` } : item))
           setError(message)
         } else if (frame.event === 'approval_required') {
-          const textPart = eventText(payload) || 'Une approbation est requise pour poursuivre.'
-          setMessages((current) => current.map((item) => item.id === assistantId ? { ...item, content: `${item.content}\n\n> Approbation requise : ${textPart}` } : item))
+          const approvals = eventApprovals(payload)
+          setMessages((current) => current.map((item) => {
+            if (item.id !== assistantId) return item
+            const tools = [...(item.tool_calls ?? [])]
+            for (const approval of approvals) {
+              const index = tools.findIndex((tool) => tool.id === approval.tool_call_id)
+              const step: ToolStep = { id: approval.tool_call_id, name: approval.tool_name, status: 'approval_required', approval }
+              if (index >= 0) tools[index] = { ...tools[index], ...step }
+              else tools.push(step)
+            }
+            return {
+              ...item,
+              content: item.content || (approvals.length ? 'HolmesGPT a mis en pause l’investigation. Vérifiez l’action demandée avant de décider.' : `> Approbation requise : ${eventText(payload) || 'HolmesGPT attend une approbation pour poursuivre.'}`),
+              tool_calls: tools,
+            }
+          }))
         }
       }
       while (true) {
@@ -397,7 +441,7 @@ function ChatView({ messages, draft, setDraft, sendMessage, streaming, stopStrea
   messages: Message[]
   draft: string
   setDraft: (value: string) => void
-  sendMessage: (value?: string) => void
+  sendMessage: (value?: string, toolDecisions?: ToolDecision[], resumeAssistantId?: string) => void
   streaming: boolean
   stopStream: () => void
   error: string
@@ -423,6 +467,7 @@ function ChatView({ messages, draft, setDraft, sendMessage, streaming, stopStrea
           <div className="message-meta"><b>{message.role === 'user' ? 'Vous' : 'HolmesGPT'}</b><span>{message.role === 'assistant' ? 'ANALYSE' : 'REQUÊTE'}</span></div>
           {message.content && <div className="markdown-body"><ReactMarkdown remarkPlugins={[remarkGfm]}>{message.content}</ReactMarkdown></div>}
           {message.role === 'assistant' && message.tool_calls?.map((tool, index) => <ToolCall key={`${tool.name}-${index}`} tool={tool} />)}
+          {message.role === 'assistant' && message.tool_calls?.filter((tool) => tool.approval).map((tool) => <ApprovalPrompt key={tool.id} approval={tool.approval!} disabled={streaming} onDecision={(approved) => sendMessage('', [{ tool_call_id: tool.approval!.tool_call_id, approved, feedback: approved ? undefined : 'Refusé par l’utilisateur.' }], message.id)} />)}
           {message.role === 'assistant' && !message.content && streaming && message.id === messages[messages.length - 1]?.id && <div className="thinking" role="status"><span /><span /><span /> Holmes analyse votre demande...</div>}
         </div>
       </article>)}
@@ -450,8 +495,9 @@ function ToolCall({ tool }: { tool: ToolStep }) {
   const description = typeof toolResult?.description === 'string' ? toolResult.description : ''
   const output = (tool.status === 'error' ? resultData?.error : resultData?.data) ?? resultData?.data ?? tool.result
   const isGrafana = /grafana|prometheus|loki|alert|dashboard|panel/i.test(`${tool.name} ${toolset}`)
-  return <details className={`tool-call ${tool.status}`} open={tool.status === 'running'}>
-    <summary><span className="tool-icon">{tool.status === 'running' ? <LoaderCircle size={14} className="spin" /> : tool.status === 'error' ? <AlertTriangle size={14} /> : <Wrench size={14} />}</span><span className="tool-name">{toolset ? `${toolset} / ${tool.name}` : tool.name}</span><span className="tool-status">{tool.status === 'running' ? 'EN COURS' : tool.status === 'error' ? 'ÉCHEC' : 'TERMINÉ'}</span>{duration && <span className="tool-duration"><Clock3 size={12} />{duration}</span>}<ChevronDown className="tool-chevron" size={14} /></summary>
+  const statusLabel = tool.status === 'running' ? 'EN COURS' : tool.status === 'error' ? 'ÉCHEC' : tool.status === 'approval_required' ? 'VALIDATION' : tool.status === 'approved' ? 'AUTORISÉ' : tool.status === 'denied' ? 'REFUSÉ' : 'TERMINÉ'
+  return <details className={`tool-call ${tool.status}`} open={tool.status === 'running' || tool.status === 'approval_required'}>
+    <summary><span className="tool-icon">{tool.status === 'running' ? <LoaderCircle size={14} className="spin" /> : tool.status === 'error' || tool.status === 'approval_required' ? <AlertTriangle size={14} /> : tool.status === 'approved' ? <Check size={14} /> : tool.status === 'denied' ? <X size={14} /> : <Wrench size={14} />}</span><span className="tool-name">{toolset ? `${toolset} / ${tool.name}` : tool.name}</span><span className="tool-status">{statusLabel}</span>{duration && <span className="tool-duration"><Clock3 size={12} />{duration}</span>}<ChevronDown className="tool-chevron" size={14} /></summary>
     <div className="tool-detail">
       {description && <p>{description}</p>}
       {parameters !== undefined && parameters !== null && <details className="tool-args" open><summary>Paramètres envoyés</summary><pre>{typeof parameters === 'string' ? parameters : JSON.stringify(parameters, null, 2)}</pre></details>}
@@ -459,6 +505,15 @@ function ToolCall({ tool }: { tool: ToolStep }) {
       {tool.result !== undefined && <details className="tool-args"><summary>Données complètes</summary><pre>{JSON.stringify(tool.result, null, 2)}</pre></details>}
     </div>
   </details>
+}
+
+function ApprovalPrompt({ approval, disabled, onDecision }: { approval: PendingApproval; disabled: boolean; onDecision: (approved: boolean) => void }) {
+  return <section className="approval-prompt" aria-live="polite">
+    <div className="approval-heading"><AlertTriangle size={16} /><div><strong>Validation requise</strong><span>{approval.tool_name}</span></div></div>
+    {approval.description && <p>{approval.description}</p>}
+    <details className="tool-args" open><summary>Action et paramètres</summary><pre>{JSON.stringify(approval.params, null, 2)}</pre></details>
+    <div className="approval-actions"><button type="button" className="approval-deny" disabled={disabled} onClick={() => onDecision(false)}><X size={14} />Refuser</button><button type="button" className="approval-allow" disabled={disabled} onClick={() => onDecision(true)}><Check size={14} />Autoriser</button></div>
+  </section>
 }
 
 function SettingsPage({ settings, updateSettings, copilotConnected, refreshHealth }: {

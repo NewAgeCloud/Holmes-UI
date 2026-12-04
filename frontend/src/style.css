@@ -157,6 +157,23 @@ kbd { font-family: 'DM Mono', monospace; font-size: 10px; }
 .tool-status { margin-left: auto; color: #81c5a5; font-family: 'DM Mono', monospace; font-size: 8px; letter-spacing: .6px; }
 .tool-call.error .tool-status { color: var(--red); }
 .tool-call.running .tool-status { color: var(--amber); }
+.tool-call.approval_required .tool-icon, .tool-call.approval_required .tool-status { color: var(--amber); }
+.tool-call.approved .tool-icon, .tool-call.approved .tool-status { color: var(--mint); }
+.tool-call.denied .tool-icon, .tool-call.denied .tool-status { color: var(--red); }
+.approval-prompt { max-width: 100%; margin: 10px 0 14px; padding: 13px; border: 1px solid #735b36; border-radius: 5px; background: #211f1a; }
+.approval-heading { display: flex; align-items: center; gap: 9px; color: var(--amber); }
+.approval-heading div { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
+.approval-heading strong { color: #f0d7ad; font-size: 11px; }
+.approval-heading span { color: #b6a281; font-family: 'DM Mono', monospace; font-size: 9px; overflow-wrap: anywhere; }
+.approval-prompt > p { margin: 10px 0; color: #c4b99f; font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
+.approval-prompt .tool-args { margin-top: 10px; }
+.approval-prompt .tool-args pre { max-height: 260px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.approval-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.approval-actions button { min-height: 32px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; border: 1px solid var(--line); border-radius: 4px; background: #192125; color: #cbd4d2; font-size: 10px; font-weight: 700; cursor: pointer; }
+.approval-actions button:disabled { opacity: .5; cursor: wait; }
+.approval-actions .approval-deny { border-color: #664541; color: #e8a39b; }
+.approval-actions .approval-allow { border-color: #41604f; background: #20342c; color: #b7efd5; }
+.approval-actions button:hover:not(:disabled) { filter: brightness(1.15); }
 .tool-duration { display: inline-flex; align-items: center; gap: 4px; color: #7e8d90; font-family: 'DM Mono', monospace; font-size: 9px; }
 .tool-chevron { flex: 0 0 auto; color: #728084; transition: transform .15s; }
 .tool-call[open] .tool-chevron { transform: rotate(180deg); }

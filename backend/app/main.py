@@ -55,7 +55,7 @@ def _data(value: str) -> Any:
 
 def _find_history(value: Any) -> list[Any] | None:
     if isinstance(value, dict):
-        for key in ("conversation_history", "history"):
+        for key in ("conversation_history", "history", "messages"):
             candidate = value.get(key)
             if isinstance(candidate, list):
                 return candidate
@@ -169,14 +169,20 @@ async def rename_conversation(conversation_id: str, request: RenameRequest) -> d
 @app.post("/api/chat/stream")
 async def chat_stream(request: ChatRequest) -> StreamingResponse:
     conversation_id = request.conversation_id or str(uuid.uuid4())
+    if request.tool_decisions and not request.conversation_id:
+        raise HTTPException(status_code=400, detail="A conversation is required to approve a tool")
     existing = await database.get_conversation(conversation_id)
     if request.conversation_id and existing is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
     settings = config.default_settings()
     model = (request.model or (existing or {}).get("model") or settings["model"]).strip()
-    if existing is None:
+    if existing is None and request.message:
         await database.create_conversation(conversation_id, request.message, model)
     history = await database.get_raw_history(conversation_id)
+    ask = request.message or next(
+        (message["content"] for message in reversed((existing or {}).get("messages", [])) if message["role"] == "user"),
+        "Continue",
+    )
     assistant_parts: list[str] = []
     tool_calls: list[dict[str, Any]] = []
     completed_history = history
@@ -225,6 +231,20 @@ async def chat_stream(request: ChatRequest) -> StreamingResponse:
                 text = _text_from(payload)
                 if text:
                     assistant_parts[:] = [text]
+            elif event_name == "approval_required":
+                approvals = payload.get("pending_approvals", []) if isinstance(payload, dict) else []
+                for approval in approvals if isinstance(approvals, list) else []:
+                    if not isinstance(approval, dict):
+                        continue
+                    tool_id = approval.get("tool_call_id")
+                    tool_name = approval.get("tool_name", "Outil")
+                    if not isinstance(tool_id, str):
+                        continue
+                    match = next((item for item in reversed(tool_calls) if item.get("id") == tool_id), None)
+                    if match is None:
+                        match = {"id": tool_id, "name": tool_name}
+                        tool_calls.append(match)
+                    match.update({"name": tool_name, "status": "approval_required", "approval": approval})
             return _sse(event_name, payload)
 
         try:
@@ -234,10 +254,12 @@ async def chat_stream(request: ChatRequest) -> StreamingResponse:
                     "POST",
                     f"{config.holmes_base_url()}/api/chat",
                     json={
-                        "ask": request.message,
+                        "ask": ask,
                         "model": model,
                         "conversation_history": history,
                         "stream": True,
+                        "enable_tool_approval": True,
+                        **({"tool_decisions": [decision.model_dump(exclude_none=True) for decision in request.tool_decisions]} if request.tool_decisions else {}),
                     },
                     headers={"Accept": "text/event-stream", "Content-Type": "application/json"},
                 ) as response:
@@ -271,6 +293,7 @@ async def chat_stream(request: ChatRequest) -> StreamingResponse:
                         answer,
                         tool_calls,
                         completed_history,
+                        [decision.model_dump(exclude_none=True) for decision in request.tool_decisions] if request.tool_decisions else None,
                     )
                 )
             except (aiosqlite.Error, OSError):

@@ -112,19 +112,43 @@ class Database:
         self,
         conversation_id: str,
         model: str,
-        user_message: str,
+        user_message: str | None,
         assistant_message: str,
         tool_calls: list[dict[str, Any]],
         history: list[Any],
+        tool_decisions: list[dict[str, Any]] | None = None,
     ) -> None:
         now = now_iso()
         async with self.connect() as connection:
             await connection.execute("BEGIN IMMEDIATE")
-            await connection.execute(
-                "INSERT INTO messages (id, conversation_id, role, content, tool_calls, created_at) "
-                "VALUES (?, ?, 'user', ?, '[]', ?)",
-                (new_id(), conversation_id, user_message, now),
-            )
+            decisions = {
+                decision["tool_call_id"]: "approved" if decision["approved"] else "denied"
+                for decision in tool_decisions or []
+            }
+            if decisions:
+                cursor = await connection.execute(
+                    "SELECT id, tool_calls FROM messages WHERE conversation_id = ? AND role = 'assistant'",
+                    (conversation_id,),
+                )
+                for row in await cursor.fetchall():
+                    saved_tools = json.loads(row["tool_calls"])
+                    changed = False
+                    for tool in saved_tools:
+                        if isinstance(tool, dict) and tool.get("id") in decisions:
+                            tool["status"] = decisions[tool["id"]]
+                            tool.pop("approval", None)
+                            changed = True
+                    if changed:
+                        await connection.execute(
+                            "UPDATE messages SET tool_calls = ? WHERE id = ?",
+                            (json.dumps(saved_tools), row["id"]),
+                        )
+            if user_message is not None:
+                await connection.execute(
+                    "INSERT INTO messages (id, conversation_id, role, content, tool_calls, created_at) "
+                    "VALUES (?, ?, 'user', ?, '[]', ?)",
+                    (new_id(), conversation_id, user_message, now),
+                )
             await connection.execute(
                 "INSERT INTO messages (id, conversation_id, role, content, tool_calls, created_at) "
                 "VALUES (?, ?, 'assistant', ?, ?, ?)",

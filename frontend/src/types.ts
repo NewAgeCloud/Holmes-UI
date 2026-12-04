@@ -1,11 +1,19 @@
 export type ToolStep = {
   id?: string | null
   name: string
-  status: 'running' | 'complete' | 'error'
+  status: 'running' | 'complete' | 'error' | 'approval_required' | 'approved' | 'denied'
   start?: unknown
   result?: unknown
+  approval?: PendingApproval
   startedAt?: number
   endedAt?: number
+}
+
+export type PendingApproval = {
+  tool_call_id: string
+  tool_name: string
+  description: string
+  params: unknown
 }
 
 export type Message = {

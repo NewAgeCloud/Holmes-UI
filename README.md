@@ -2,7 +2,7 @@
 
 > **Restrictive proprietary license.** Use of the unmodified software is currently free within the scope permitted by the license, but the source code, its components, and derivative versions may not be extracted, modified, reused, or redistributed. See [LICENSE](LICENSE) for the complete terms. Future versions or commercial offerings may be subject to separate terms or fees.
 
-A single-user web application for investigating systems with HolmesGPT. It includes a streaming chat, SQLite conversation history, GitHub Copilot model synchronization, and rendering of observability results and Grafana panels returned by HolmesGPT.
+A single-user web application for investigating systems with HolmesGPT. It includes a streaming chat with approve/reject prompts when HolmesGPT requests tool authorization, SQLite conversation history, GitHub Copilot model synchronization, and rendering of observability results and Grafana panels returned by HolmesGPT.
 
 The application has no built-in login. Keep it on a trusted local network or put it behind an authenticated reverse proxy before exposing it to other users. HolmesGPT, SQLite, and the UI backend bind to `127.0.0.1` by default. Grafana and its MCP server are configured and operated independently.
 

@@ -209,28 +209,7 @@ async def sync_copilot_models(transport: httpx.AsyncBaseTransport | None = None)
                     {"models": sorted(managed_names), "pending_reload": pending_reload},
                 )
 
-            holmes_config = read_yaml(config.HOLMES_HOME / "config.yaml", {})
-            original_holmes_config = dict(holmes_config)
-            selected_model = holmes_config.get("model")
-            if not selected_model:
-                holmes_config["model"] = sorted(copilot_names)[0]
-            elif (
-                isinstance(selected_model, str)
-                and selected_model.startswith("github_copilot/")
-                and selected_model not in copilot_names
-            ):
-                holmes_config["model"] = sorted(copilot_names)[0]
-            elif selected_model in stale_names:
-                remaining = sorted(
-                    name for name, entry in model_data.items()
-                    if name not in stale_names and isinstance(entry, dict)
-                )
-                holmes_config["model"] = remaining[0] if remaining else sorted(copilot_names)[0]
-            config_changed = holmes_config != original_holmes_config
-            if config_changed:
-                atomic_yaml(config.HOLMES_HOME / "config.yaml", holmes_config)
-
-            changed = model_list_changed or config_changed
+            changed = model_list_changed
             needs_reload = changed or pending_reload
             if needs_reload:
                 atomic_yaml(

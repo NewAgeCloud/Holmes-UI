@@ -118,10 +118,14 @@ def save_settings(settings: dict[str, Any]) -> None:
     model = settings["model"].strip()
     holmes_url = settings["holmes_url"].strip().rstrip("/")
     holmes_config = read_yaml(HOLMES_HOME / "config.yaml", {})
-    holmes_config["model"] = model
-    atomic_yaml(HOLMES_HOME / "config.yaml", holmes_config)
-    atomic_yaml(APP_SETTINGS_PATH, {"holmes_url": holmes_url})
+    if holmes_config.get("model") != model:
+        holmes_config["model"] = model
+        atomic_yaml(HOLMES_HOME / "config.yaml", holmes_config)
     model_data = read_yaml(HOLMES_HOME / "model_list.yaml", {})
+    original_model_data = {
+        key: value.copy() if isinstance(value, dict) else value
+        for key, value in model_data.items()
+    }
     legacy_entries = model_data.pop("model_list", None)
     if isinstance(legacy_entries, list):
         for item in legacy_entries:
@@ -139,4 +143,6 @@ def save_settings(settings: dict[str, Any]) -> None:
             if not isinstance(existing_headers, dict):
                 existing_headers = {}
             entry["extra_headers"] = {**existing_headers, **COPILOT_HEADERS}
-    atomic_yaml(HOLMES_HOME / "model_list.yaml", model_data)
+    if model_data != original_model_data:
+        atomic_yaml(HOLMES_HOME / "model_list.yaml", model_data)
+    atomic_yaml(APP_SETTINGS_PATH, {"holmes_url": holmes_url})

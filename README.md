@@ -6,6 +6,16 @@ A single-user web application for investigating systems with HolmesGPT. It inclu
 
 The application has no built-in login. Keep it on a trusted local network or put it behind an authenticated reverse proxy before exposing it to other users. HolmesGPT, SQLite, and the UI backend bind to `127.0.0.1` by default. Grafana and its MCP server are configured and operated independently.
 
+## Screenshots
+
+### Investigation workspace
+
+![HolmesGPT investigation workspace](docs/screenshots/home.png)
+
+### Configuration
+
+![HolmesGPT configuration page](docs/screenshots/settings.png)
+
 ## Requirements
 
 - Python 3.12 or newer

@@ -1,40 +1,14 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
-import {
-  Activity,
-  AlertTriangle,
-  Bot,
-  Check,
-  ChevronDown,
-  CircleHelp,
-  Clock3,
-  Copy,
-  ExternalLink,
-  FilePlus2,
-  Github,
-  LoaderCircle,
-  Menu,
-  MessageSquareText,
-  Pencil,
-  Search,
-  Send,
-  Settings2,
-  Square,
-  Trash2,
-  Wrench,
-  X,
-} from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { CircleHelp, Menu } from 'lucide-react'
 import { apiFetch } from './api'
 import type { AppSettings, Conversation, Health, Message, PendingApproval, ToolStep } from './types'
+import { Sidebar } from './components/Sidebar'
+import { ChatView } from './components/ChatView'
+import type { ToolDecision } from './components/ChatView'
+import { SettingsPage } from './components/SettingsPage'
 
-const GrafanaResult = lazy(() => import('./GrafanaResult'))
-
-type DeviceFlow = { device_code: string; user_code: string; verification_uri: string; interval: number; expires_in: number }
-type CopilotStatus = { connected: boolean; expired?: boolean }
 type StreamFrame = { event: string; data: unknown }
-type ToolDecision = { tool_call_id: string; approved: boolean; feedback?: string }
 
 function eventText(value: unknown): string {
   if (typeof value === 'string') return value
@@ -95,19 +69,6 @@ function parseFrame(block: string): StreamFrame | null {
   } catch {
     return { event, data: text }
   }
-}
-
-function timeAgo(value: string) {
-  const elapsed = Math.max(0, Date.now() - new Date(value).getTime())
-  if (!Number.isFinite(elapsed)) return 'à l’instant'
-  if (elapsed < 60_000) return 'à l’instant'
-  if (elapsed < 3_600_000) return `il y a ${Math.floor(elapsed / 60_000)} min`
-  if (elapsed < 86_400_000) return `il y a ${Math.floor(elapsed / 3_600_000)} h`
-  return new Date(value).toLocaleDateString()
-}
-
-function statusClass(status?: string) {
-  return status === 'up' ? 'up' : 'down'
 }
 
 function App() {
@@ -403,33 +364,20 @@ function App() {
   }
 
   return <div className="app-shell">
-    {mobileMenu && <button className="mobile-scrim" aria-label="Fermer le menu" onClick={() => setMobileMenu(false)} />}
-    <aside className={`sidebar ${mobileMenu ? 'mobile-open' : ''}`}>
-      <Link to="/" className="brand" onClick={newInvestigation} aria-label="Holmes UI — nouvelle investigation">
-        <img src="./brand/holmes-logo.svg" alt="Holmes UI — Observability Desk" />
-      </Link>
-      <button className="new-investigation" onClick={newInvestigation}><FilePlus2 size={16} /><span>Nouvelle investigation</span><kbd>⌘ K</kbd></button>
-      <label className="search-box"><Search size={15} /><input placeholder="Rechercher..." value={search} onChange={(event) => setSearch(event.target.value)} /><kbd>/</kbd></label>
-      <div className="history-heading"><span>HISTORIQUE</span><span>{conversations.length.toString().padStart(2, '0')}</span></div>
-      <div className="conversation-list">
-        {conversations.map((conversation) => <div key={conversation.id} className={`conversation-row ${selectedId === conversation.id && !onSettings ? 'selected' : ''}`}>
-          <button className="conversation-open" onClick={() => void selectConversation(conversation.id)}>
-            <MessageSquareText size={15} /><span className="conversation-title">{conversation.title}</span><small>{timeAgo(conversation.updated_at)}</small>
-          </button>
-          <div className="conversation-actions">
-            <button title="Renommer" aria-label="Renommer" onClick={() => void renameConversation(conversation)}><Pencil size={13} /></button>
-            <button title="Supprimer" aria-label="Supprimer" onClick={() => void removeConversation(conversation.id)}><Trash2 size={13} /></button>
-          </div>
-        </div>)}
-        {!conversations.length && <div className="history-empty">Vos investigations apparaîtront ici.</div>}
-      </div>
-      <div className="sidebar-bottom">
-        <div className="connection-title"><span>CONNEXIONS</span><span className="live-dot" /></div>
-        <ServiceRow name="HolmesGPT" state={health?.holmes.status} detail={health?.holmes.http_status ? `HTTP ${health.holmes.http_status}` : undefined} />
-        <ServiceRow name="GitHub Copilot" state={health?.copilot ? 'up' : health ? 'down' : undefined} />
-        <div className="sidebar-footer"><span>SQLite <b className={health?.sqlite === 'up' ? 'text-mint' : 'text-muted'}>{health?.sqlite ?? '...'}</b></span><Link to="/settings" onClick={() => setMobileMenu(false)} className={onSettings ? 'settings-link active' : 'settings-link'}><Settings2 size={15} />Configuration</Link></div>
-      </div>
-    </aside>
+    <Sidebar
+      mobileMenu={mobileMenu}
+      setMobileMenu={setMobileMenu}
+      conversations={conversations}
+      selectedId={selectedId}
+      search={search}
+      setSearch={setSearch}
+      health={health}
+      onSettings={onSettings}
+      onNew={newInvestigation}
+      onSelect={(id) => void selectConversation(id)}
+      onRename={(conversation) => void renameConversation(conversation)}
+      onRemove={(id) => void removeConversation(id)}
+    />
     <main className="main-area">
       <header className="topbar">
         <div className="crumb"><span>WORKSPACE</span><span className="crumb-slash">/</span><b>{onSettings ? 'CONFIGURATION' : 'INVESTIGATION'}</b></div>
@@ -440,227 +388,6 @@ function App() {
         : <ChatView messages={messages} draft={draft} setDraft={setDraft} sendMessage={sendMessage} streaming={streaming} stopStream={stopStream} error={error} bottomRef={bottomRef} model={activeModel} models={settings?.models ?? []} canChooseModel={!selectedId && messages.length === 0} onModelChange={setChatModel} />}
     </main>
   </div>
-}
-
-function ServiceRow({ name, state, detail }: { name: string; state?: string; detail?: string }) {
-  return <div className="service-row"><span className={`service-indicator ${statusClass(state)}`} /><span>{name}</span><small>{detail ?? (state === 'up' ? 'connecté' : state === 'down' ? 'hors ligne' : '...')}</small></div>
-}
-
-function ChatView({ messages, draft, setDraft, sendMessage, streaming, stopStream, error, bottomRef, model, models, canChooseModel, onModelChange }: {
-  messages: Message[]
-  draft: string
-  setDraft: (value: string) => void
-  sendMessage: (value?: string, toolDecisions?: ToolDecision[], resumeAssistantId?: string) => void
-  streaming: boolean
-  stopStream: () => void
-  error: string
-  bottomRef: React.RefObject<HTMLDivElement>
-  model: string
-  models: string[]
-  canChooseModel: boolean
-  onModelChange: (value: string) => void
-}) {
-  const inputRef = useRef<HTMLTextAreaElement>(null)
-  const suggestions = ['Pourquoi les pods redémarrent-ils ?', 'Résume les alertes Grafana actives', 'Montre la latence p95 des 30 dernières minutes']
-  return <section className="chat-workspace">
-    <div className="chat-heading"><div><div className="eyebrow"><span className="eyebrow-line" />INVESTIGATION ACTIVE</div><h1>{messages.find((message) => message.role === 'user')?.content.slice(0, 68) || 'Nouvelle investigation'}</h1></div><div className="model-chip"><span className="model-dot" />{canChooseModel && models.length ? <select aria-label="Modèle pour cette investigation" value={model} onChange={(event) => onModelChange(event.target.value)}>{models.map((availableModel) => <option key={availableModel} value={availableModel}>{availableModel}</option>)}</select> : <span>{model || 'HolmesGPT'}</span>}{canChooseModel && <ChevronDown size={13} />}</div></div>
-    <div className="conversation-scroll">
-      {!messages.length && <div className="empty-state">
-        <div className="empty-orbit"><div className="orbit-ring" /><div className="empty-core"><Activity size={28} /></div><span className="orbit-node node-a" /><span className="orbit-node node-b" /><span className="orbit-node node-c" /></div>
-        <div className="eyebrow">PRÊT POUR L’INVESTIGATION</div><h2>Qu’est-ce qui se passe<br />dans votre système ?</h2><p>Posez une question à HolmesGPT. Les panels et résultats renvoyés par ses outils seront affichés ici.</p>
-        <div className="suggestion-list">{suggestions.map((suggestion) => <button key={suggestion} onClick={() => sendMessage(suggestion)}><span>{suggestion}</span><ExternalLink size={13} /></button>)}</div>
-      </div>}
-      {messages.map((message) => <article key={message.id} className={`message ${message.role}`}>
-        <div className={`message-avatar ${message.role}`}>{message.role === 'user' ? 'Y' : <Activity size={15} />}</div>
-        <div className="message-body">
-          <div className="message-meta"><b>{message.role === 'user' ? 'Vous' : 'HolmesGPT'}</b><span>{message.role === 'assistant' ? 'ANALYSE' : 'REQUÊTE'}</span></div>
-          {message.content && <div className="markdown-body"><ReactMarkdown remarkPlugins={[remarkGfm]}>{message.content}</ReactMarkdown></div>}
-          {message.role === 'assistant' && message.tool_calls?.map((tool, index) => <ToolCall key={`${tool.name}-${index}`} tool={tool} />)}
-          {message.role === 'assistant' && message.tool_calls?.filter((tool) => tool.approval).map((tool) => <ApprovalPrompt key={tool.id} approval={tool.approval!} disabled={streaming} onDecision={(approved) => sendMessage('', [{ tool_call_id: tool.approval!.tool_call_id, approved, feedback: approved ? undefined : 'Refusé par l’utilisateur.' }], message.id)} />)}
-          {message.role === 'assistant' && !message.content && streaming && message.id === messages[messages.length - 1]?.id && <div className="thinking" role="status"><span /><span /><span /> Holmes analyse votre demande...</div>}
-        </div>
-      </article>)}
-      {error && <div className="connection-banner"><AlertTriangle size={15} /><span>{error}</span><button onClick={() => inputRef.current?.focus()}><X size={14} /></button></div>}
-      <div ref={bottomRef} />
-    </div>
-    <div className="composer-wrap">
-      {!messages.length && <div className="composer-context"><span className="context-led" />Les outils d’observabilité sont prêts</div>}
-      <form className="composer" onSubmit={(event) => { event.preventDefault(); sendMessage() }}>
-        <textarea ref={inputRef} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); sendMessage() } }} placeholder="Décrivez le symptôme ou posez une question..." rows={1} aria-label="Message pour HolmesGPT" />
-        <div className="composer-footer"><span><kbd>↵</kbd> envoyer <span className="shortcut-sep">·</span> <kbd>⇧ ↵</kbd> nouvelle ligne</span>{streaming ? <button className="stop-button" type="button" onClick={stopStream}><Square size={13} fill="currentColor" />Arrêter</button> : <button className="send-button" type="submit" disabled={!draft.trim()} aria-label="Envoyer le message"><Send size={16} /></button>}</div>
-      </form>
-      <div className="composer-disclaimer">HolmesGPT peut produire des réponses incorrectes. Vérifiez les actions suggérées avant exécution.</div>
-    </div>
-  </section>
-}
-
-function ToolCall({ tool }: { tool: ToolStep }) {
-  const duration = tool.startedAt && tool.endedAt ? `${((tool.endedAt - tool.startedAt) / 1000).toFixed(1)} s` : ''
-  const toolResult = tool.result && typeof tool.result === 'object' ? tool.result as Record<string, unknown> : null
-  const resultData = toolResult?.result && typeof toolResult.result === 'object' ? toolResult.result as Record<string, unknown> : null
-  const startData = tool.start && typeof tool.start === 'object' ? tool.start as Record<string, unknown> : null
-  const parameters = resultData?.params ?? startData?.params ?? startData?.arguments
-  const toolset = typeof toolResult?.toolset_name === 'string' ? toolResult.toolset_name : ''
-  const description = typeof toolResult?.description === 'string' ? toolResult.description : ''
-  const output = (tool.status === 'error' ? resultData?.error : resultData?.data) ?? resultData?.data ?? tool.result
-  const isGrafana = /grafana|prometheus|loki|alert|dashboard|panel/i.test(`${tool.name} ${toolset}`)
-  const statusLabel = tool.status === 'running' ? 'EN COURS' : tool.status === 'error' ? 'ÉCHEC' : tool.status === 'approval_required' ? 'VALIDATION' : tool.status === 'approved' ? 'AUTORISÉ' : tool.status === 'denied' ? 'REFUSÉ' : 'TERMINÉ'
-  return <details className={`tool-call ${tool.status}`} open={tool.status === 'running' || tool.status === 'approval_required'}>
-    <summary><span className="tool-icon">{tool.status === 'running' ? <LoaderCircle size={14} className="spin" /> : tool.status === 'error' || tool.status === 'approval_required' ? <AlertTriangle size={14} /> : tool.status === 'approved' ? <Check size={14} /> : tool.status === 'denied' ? <X size={14} /> : <Wrench size={14} />}</span><span className="tool-name">{toolset ? `${toolset} / ${tool.name}` : tool.name}</span><span className="tool-status">{statusLabel}</span>{duration && <span className="tool-duration"><Clock3 size={12} />{duration}</span>}<ChevronDown className="tool-chevron" size={14} /></summary>
-    <div className="tool-detail">
-      {description && <p>{description}</p>}
-      {parameters !== undefined && parameters !== null && <details className="tool-args" open><summary>Paramètres envoyés</summary><pre>{typeof parameters === 'string' ? parameters : JSON.stringify(parameters, null, 2)}</pre></details>}
-      {tool.result !== undefined && (isGrafana ? <Suspense fallback={<div className="thinking"><LoaderCircle size={13} className="spin" />Chargement de la visualisation</div>}><GrafanaResult toolName={tool.name} result={tool.result} /></Suspense> : <><b>Résultat</b><pre className="json-result">{typeof output === 'string' ? output : JSON.stringify(output, null, 2)}</pre></>)}
-      {tool.result !== undefined && <details className="tool-args"><summary>Données complètes</summary><pre>{JSON.stringify(tool.result, null, 2)}</pre></details>}
-    </div>
-  </details>
-}
-
-function ApprovalPrompt({ approval, disabled, onDecision }: { approval: PendingApproval; disabled: boolean; onDecision: (approved: boolean) => void }) {
-  return <section className="approval-prompt" aria-live="polite">
-    <div className="approval-heading"><AlertTriangle size={16} /><div><strong>Validation requise</strong><span>{approval.tool_name}</span></div></div>
-    {approval.description && <p>{approval.description}</p>}
-    <details className="tool-args" open><summary>Action et paramètres</summary><pre>{JSON.stringify(approval.params, null, 2)}</pre></details>
-    <div className="approval-actions"><button type="button" className="approval-deny" disabled={disabled} onClick={() => onDecision(false)}><X size={14} />Refuser</button><button type="button" className="approval-allow" disabled={disabled} onClick={() => onDecision(true)}><Check size={14} />Autoriser</button></div>
-  </section>
-}
-
-function SettingsPage({ settings, updateSettings, copilotConnected, refreshHealth }: {
-  settings: AppSettings | null
-  updateSettings: (value: AppSettings) => void
-  copilotConnected: boolean
-  refreshHealth: () => Promise<void>
-}) {
-  const [model, setModel] = useState('github_copilot/claude-sonnet-4.5')
-  const [holmesUrl, setHolmesUrl] = useState('http://127.0.0.1:5050')
-  const [device, setDevice] = useState<DeviceFlow | null>(null)
-  const [copilot, setCopilot] = useState<CopilotStatus>({ connected: copilotConnected })
-  const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState('')
-  const [failure, setFailure] = useState('')
-  const [copied, setCopied] = useState(false)
-
-  useEffect(() => {
-    if (!settings) return
-    setModel(settings.model)
-    setHolmesUrl(settings.holmes_url)
-  }, [settings])
-
-  useEffect(() => {
-    void apiFetch<CopilotStatus>('auth/copilot/status').then(setCopilot).catch(() => setCopilot({ connected: false }))
-  }, [copilotConnected])
-
-  useEffect(() => {
-    if (!device) return
-    let cancelled = false
-    let timer = 0
-    const poll = async () => {
-      try {
-        const result = await apiFetch<{ status: string; interval?: number }>('auth/copilot/poll', {
-          method: 'POST', body: JSON.stringify({ device_code: device.device_code }),
-        })
-        if (cancelled) return
-        if (result.status === 'connected') {
-          setCopilot({ connected: true })
-          setDevice(null)
-          setNotice('GitHub Copilot est connecté.')
-          await refreshHealth()
-          return
-        }
-        if (result.status !== 'pending') {
-          setDevice(null)
-          setFailure(result.status === 'denied' ? 'Autorisation GitHub refusée.' : 'Le code a expiré. Recommencez la connexion.')
-          return
-        }
-        timer = window.setTimeout(poll, (result.interval ?? device.interval) * 1000)
-      } catch (reason) {
-        if (!cancelled) setFailure(reason instanceof Error ? reason.message : 'Échec de la vérification GitHub.')
-      }
-    }
-    timer = window.setTimeout(poll, device.interval * 1000)
-    return () => { cancelled = true; window.clearTimeout(timer) }
-  }, [device, refreshHealth])
-
-  async function connectCopilot() {
-    setFailure('')
-    setNotice('')
-    setBusy(true)
-    try {
-      setDevice(await apiFetch<DeviceFlow>('auth/copilot/device-code', { method: 'POST' }))
-    } catch (reason) {
-      setFailure(reason instanceof Error ? reason.message : 'Impossible de démarrer la connexion GitHub.')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function saveConfiguration() {
-    setBusy(true)
-    setFailure('')
-    setNotice('')
-    try {
-      const updated = await apiFetch<AppSettings>('settings', {
-        method: 'PUT', body: JSON.stringify({ model, holmes_url: holmesUrl }),
-      })
-      updateSettings(updated)
-      setNotice('Configuration enregistrée.')
-    } catch (reason) {
-      setFailure(reason instanceof Error ? reason.message : 'Échec de l’enregistrement.')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function reloadHolmes() {
-    setFailure('')
-    setNotice('')
-    try {
-      await apiFetch('settings/reload', { method: 'POST' })
-      setNotice('Redémarrage de HolmesGPT demandé. La connexion peut prendre quelques secondes.')
-    } catch (reason) {
-      setFailure(reason instanceof Error ? reason.message : 'Impossible de redémarrer HolmesGPT.')
-    }
-  }
-
-  async function copyCode() {
-    if (!device) return
-    await navigator.clipboard.writeText(device.user_code)
-    setCopied(true)
-    window.setTimeout(() => setCopied(false), 1800)
-  }
-
-  return <section className="settings-scroll">
-    <div className="settings-heading"><div><div className="eyebrow"><span className="eyebrow-line" />PRÉFÉRENCES DU WORKSPACE</div><h1>Configuration</h1><p>Modèles, intégrations et connexions de cette instance.</p></div><div className="settings-stamp"><Settings2 size={17} /><span>LOCAL<br />CONFIG</span></div></div>
-    {(notice || failure) && <div className={`settings-notice ${failure ? 'failed' : ''}`}><span>{failure || notice}</span><button onClick={() => { setNotice(''); setFailure('') }} aria-label="Fermer"><X size={14} /></button></div>}
-    <div className="settings-grid">
-      <section className="settings-section copilot-section">
-        <div className="section-title"><span className="section-icon github"><Github size={17} /></span><div><h2>GitHub Copilot</h2><p>Connexion OAuth via LiteLLM</p></div><span className={`connection-badge ${copilot.connected ? 'connected' : ''}`}><i />{copilot.connected ? 'CONNECTÉ' : 'DÉCONNECTÉ'}</span></div>
-        <div className="section-rule" />
-        {copilot.connected ? <div className="connected-panel"><div className="connected-check"><Check size={18} /></div><div><b>Copilot prêt</b><span>Le jeton est conservé dans le volume persistant du workspace.</span></div></div> : <div className="oauth-panel"><p>Autorisez HolmesGPT à utiliser les modèles disponibles dans votre abonnement Copilot.</p>
-          {device ? <div className="device-code-panel"><span className="device-label">VOTRE CODE DE CONNEXION</span><div className="device-code-row"><strong>{device.user_code}</strong><button className="copy-button" onClick={() => void copyCode()} title="Copier le code">{copied ? <Check size={15} /> : <Copy size={15} />}{copied ? 'Copié' : 'Copier'}</button></div><a href={device.verification_uri} target="_blank" rel="noreferrer" className="github-link">Ouvrir github.com/login/device <ExternalLink size={13} /></a><div className="polling-note"><LoaderCircle size={14} className="spin" />En attente de l’autorisation GitHub...</div></div> : <button className="primary-button" onClick={() => void connectCopilot()} disabled={busy}><Github size={16} />{busy ? 'Connexion...' : 'Connecter GitHub Copilot'}</button>}
-        </div>}
-      </section>
-      <section className="settings-section model-section">
-        <div className="section-title"><span className="section-icon model"><Bot size={17} /></span><div><h2>Modèle actif</h2><p>Routage des requêtes HolmesGPT</p></div></div><div className="section-rule" />
-        <label className="field-label" htmlFor="model-input">MODÈLE LITELLM</label><div className="model-input-wrap"><Bot size={15} /><select id="model-input" value={model} onChange={(event) => setModel(event.target.value)} disabled={!settings?.models.length}>{[...new Set([...(settings?.models ?? []), model])].map((item) => <option key={item} value={item}>{item}</option>)}</select></div>
-        <div className="model-hint"><span className="hint-led" />En-têtes Copilot requis injectés automatiquement</div>
-      </section>
-      <section className="settings-section mcp-inventory-section">
-        <div className="section-title"><span className="section-icon grafana"><Activity size={17} /></span><div><h2>Serveurs MCP configurés</h2><p>Configuration gérée par HolmesGPT · lecture seule</p></div><span className="connection-badge">{settings?.mcp_servers.length ?? 0} SERVEUR{settings?.mcp_servers.length === 1 ? '' : 'S'}</span></div><div className="section-rule" />
-        {settings?.mcp_servers.length ? <div className="mcp-server-list">{settings.mcp_servers.map((server) => <div className="mcp-server-row" key={server.name}>
-          <div className="mcp-server-icon"><Activity size={14} /></div>
-          <div className="mcp-server-copy"><b>{server.name}</b><span>{server.description || 'Serveur MCP HolmesGPT'}</span>{server.url && <code>{server.url}</code>}</div>
-          <span className="mcp-mode">{server.mode}</span>
-        </div>)}</div> : <div className="mcp-empty">Aucun serveur MCP déclaré dans la configuration HolmesGPT.</div>}
-      </section>
-      <section className="settings-section runtime-section">
-        <div className="section-title"><span className="section-icon runtime"><Activity size={17} /></span><div><h2>Runtime HolmesGPT</h2><p>Recharger la configuration active</p></div></div><div className="section-rule" />
-        <label className="field-label" htmlFor="holmes-url">URL DU SERVEUR HOLMESGPT</label><div className="url-field"><Activity size={15} /><input id="holmes-url" value={holmesUrl} onChange={(event) => setHolmesUrl(event.target.value)} placeholder="http://127.0.0.1:5050" spellCheck={false} /></div>
-        <div className="runtime-row"><div><b>Redémarrer le serveur</b><span>Applique le modèle et les outils MCP après enregistrement.</span></div><button className="secondary-button" onClick={() => void reloadHolmes()}><Activity size={14} />Recharger</button></div>
-      </section>
-    </div>
-    <div className="settings-actions"><span><span className="save-led" />Les modifications sont stockées dans votre workspace</span><button className="primary-button save-button" onClick={() => void saveConfiguration()} disabled={busy || !settings}><Check size={15} />Enregistrer la configuration</button></div>
-  </section>
 }
 
 export default App

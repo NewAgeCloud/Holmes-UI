@@ -47,9 +47,15 @@ export type MCPServer = {
   mode: string
 }
 
+export type ToolSet = {
+  name: string
+  enabled: boolean | null
+}
+
 export type AppSettings = {
   model: string
   models: string[]
   holmes_url: string
   mcp_servers: MCPServer[]
+  toolsets: ToolSet[]
 }

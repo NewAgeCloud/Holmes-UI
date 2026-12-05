@@ -106,11 +106,23 @@ def default_settings() -> dict[str, Any]:
                 "url": url or (f"stdio: {command}" if command else ""),
                 "mode": str(mode),
             })
+    toolsets = config.get("toolsets", {})
+    toolset_list: list[dict[str, Any]] = []
+    if isinstance(toolsets, dict):
+        for name, entry in toolsets.items():
+            if not isinstance(entry, dict):
+                continue
+            enabled = entry.get("enabled")
+            toolset_list.append({
+                "name": str(name),
+                "enabled": enabled if isinstance(enabled, bool) else None,
+            })
     return {
         "model": str(model),
         "models": sorted(set(models + ([str(configured_model)] if configured_model else []))),
         "holmes_url": holmes_base_url(),
         "mcp_servers": sorted(server_list, key=lambda server: server["name"].lower()),
+        "toolsets": sorted(toolset_list, key=lambda toolset: toolset["name"].lower()),
     }
 
 

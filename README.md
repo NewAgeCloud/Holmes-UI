@@ -182,7 +182,7 @@ npm --prefix frontend run build
 
 ## Configuration and model sync
 
-The launcher creates `~/.holmes/config.yaml` and `~/.holmes/model_list.yaml` only when they do not already exist. The settings page stores the Holmes URL and selected model. MCP servers and Grafana credentials are managed outside this application, in the configuration used by HolmesGPT. The UI renders images, metrics, logs, alerts, and panel iframe URLs returned by HolmesGPT. GitHub Copilot models are synchronized at application startup, after OAuth login, and every 24 hours. The sync preserves other providers and manual model entries, adds Copilot headers, and removes only stale entries managed by the sync process.
+The launcher creates `~/.holmes/config.yaml` and `~/.holmes/model_list.yaml` only when they do not already exist. The settings page stores the Holmes URL and selected model. Configured MCP servers and ToolSets are shown read-only; they and Grafana credentials are managed outside this application, in the configuration used by HolmesGPT. The UI renders images, metrics, logs, alerts, and panel iframe URLs returned by HolmesGPT. GitHub Copilot models are synchronized at application startup, after OAuth login, and every 24 hours. The sync preserves other providers and manual model entries, adds Copilot headers, and removes only stale entries managed by the sync process.
 
 The application first tries Holmes model reload endpoints. If the running Holmes version does not expose one, the managed Holmes process is restarted through its PID file. A Holmes process started outside this launcher and without a reload endpoint must be restarted manually.
 

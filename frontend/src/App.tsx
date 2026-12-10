@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
-import { CircleHelp, Menu } from 'lucide-react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { CircleHelp, Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { apiFetch } from './api'
 import type { AppSettings, Conversation, ConversationContext, CopilotQuota, Health, Message, PendingApproval, ToolStep } from './types'
 import { Sidebar } from './components/Sidebar'
@@ -86,12 +86,13 @@ function App() {
   const [settings, setSettings] = useState<AppSettings | null>(null)
   const [chatModel, setChatModel] = useState('')
   const [mobileMenu, setMobileMenu] = useState(false)
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sidebar-collapsed') === '1')
   const controller = useRef<AbortController | null>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
   const location = useLocation()
   const navigate = useNavigate()
-  const onSettings = location.pathname === '/settings'
-  const onPrompts = location.pathname === '/prompts'
+  const onPrompts = location.pathname === '/prompts' && (settings?.show_prompts ?? false)
+  const onSettings = location.pathname === '/settings' || location.pathname === '/prompts'
   const activeModel = selectedId
     ? conversations.find((conversation) => conversation.id === selectedId)?.model ?? chatModel
     : chatModel || settings?.model || ''
@@ -392,13 +393,20 @@ function App() {
     }
   }
 
+  function toggleSidebar() {
+    setCollapsed((current) => {
+      localStorage.setItem('sidebar-collapsed', current ? '0' : '1')
+      return !current
+    })
+  }
+
   function stopStream() {
     controller.current?.abort()
     controller.current = null
     setStreaming(false)
   }
 
-  return <div className="app-shell">
+  return <div className={`app-shell ${collapsed ? 'sidebar-collapsed' : ''}`}>
     <Sidebar
       mobileMenu={mobileMenu}
       setMobileMenu={setMobileMenu}
@@ -408,8 +416,6 @@ function App() {
       setSearch={setSearch}
       health={health}
       onSettings={onSettings}
-      onPrompts={onPrompts}
-      showPrompts={settings?.show_prompts ?? false}
       onNew={newInvestigation}
       onSelect={(id) => void selectConversation(id)}
       onRename={(conversation) => void renameConversation(conversation)}
@@ -417,13 +423,20 @@ function App() {
     />
     <main className="main-area">
       <header className="topbar">
-        <div className="crumb"><span>WORKSPACE</span><span className="crumb-slash">/</span><b>{onSettings ? 'CONFIGURATION' : onPrompts ? 'PROMPTS' : 'INVESTIGATION'}</b></div>
+        <div className="crumb"><button className="sidebar-toggle" onClick={toggleSidebar} title={collapsed ? 'Afficher le menu' : 'Masquer le menu'} aria-label={collapsed ? 'Afficher le menu' : 'Masquer le menu'}>{collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}</button><b>{onSettings ? 'CONFIGURATION' : 'INVESTIGATION'}</b></div>
         <div className="topbar-right"><div className={`topbar-quota ${quotaUsedPercent !== null && quotaUsedPercent > 80 ? 'quota-warning' : ''}`} title="Quota de requêtes premium fourni par GitHub Copilot"><span>QUOTA COPILOT</span><strong>{quota && quotaUsedPercent !== null ? `${Math.max(0, quota.total - quota.remaining).toLocaleString('fr-FR')} / ${quota.total.toLocaleString('fr-FR')} · ${quotaUsedPercent.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} % consommé` : 'Indisponible'}</strong></div><button className="mobile-menu" onClick={() => setMobileMenu(true)} aria-label="Ouvrir le menu"><Menu size={17} /></button><span className={`system-pill ${health?.holmes.status === 'up' ? 'ready' : 'waiting'}`}><i />{health?.holmes.status === 'up' ? 'SYSTÈME OPÉRATIONNEL' : 'RECONNEXION EN COURS'}</span><button className="help-button" title="État du système actualisé automatiquement"><CircleHelp size={17} /></button></div>
       </header>
       {onSettings
-        ? <SettingsPage settings={settings} updateSettings={setSettings} copilotConnected={health?.copilot ?? false} refreshHealth={refreshHealth} />
-        : onPrompts ? <PromptsPage enabled={settings?.show_prompts ?? false} />
-          : <ChatView messages={messages} draft={draft} setDraft={setDraft} sendMessage={sendMessage} streaming={streaming} stopStream={stopStream} error={error} bottomRef={bottomRef} model={activeModel} models={settings?.models ?? []} canChooseModel={!selectedId && messages.length === 0} onModelChange={setChatModel} context={context} />}
+        ? <>
+          <nav className="config-sections">
+            <Link to="/settings" className={!onPrompts ? 'active' : ''}>Configuration</Link>
+            {settings?.show_prompts && <Link to="/prompts" className={onPrompts ? 'active' : ''}>Prompts et contextes</Link>}
+          </nav>
+          {onPrompts
+            ? <PromptsPage enabled={settings?.show_prompts ?? false} />
+            : <SettingsPage settings={settings} updateSettings={setSettings} copilotConnected={health?.copilot ?? false} refreshHealth={refreshHealth} />}
+        </>
+        : <ChatView messages={messages} draft={draft} setDraft={setDraft} sendMessage={sendMessage} streaming={streaming} stopStream={stopStream} error={error} bottomRef={bottomRef} model={activeModel} models={settings?.models ?? []} canChooseModel={!selectedId && messages.length === 0} onModelChange={setChatModel} context={context} />}
     </main>
   </div>
 }

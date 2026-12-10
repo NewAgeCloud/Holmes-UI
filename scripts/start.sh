@@ -91,7 +91,7 @@ fi
 start_process() {
   local name="$1"
   shift
-  nohup "$@" >> "$LOG_DIR/${name}.log" 2>&1 &
+  nohup "$@" > >("$PYTHON_BIN" "$ROOT_DIR/scripts/rotate_log.py" "$LOG_DIR/${name}.log") 2>&1 &
   local pid=$!
   printf '%s\n' "$pid" > "$STATE_DIR/${name}.pid"
   printf '%s started (pid %s)\n' "$name" "$pid"
@@ -103,9 +103,9 @@ holmes_supervisor() {
   trap 'stopping=1; if [[ -n "$child_pid" ]]; then kill "$child_pid" 2>/dev/null || true; fi' TERM INT
   while (( stopping == 0 )); do
     if [[ -n "${HOLMES_SERVER_COMMAND:-}" ]]; then
-      bash -lc "exec $HOLMES_SERVER_COMMAND" >> "$LOG_DIR/holmes.log" 2>&1 &
+      bash -lc "exec $HOLMES_SERVER_COMMAND" > >("$PYTHON_BIN" "$ROOT_DIR/scripts/rotate_log.py" "$LOG_DIR/holmes.log") 2>&1 &
     else
-      (cd "$HOLMES_REPO_DIR" && exec "$PYTHON_BIN" -u server.py) >> "$LOG_DIR/holmes.log" 2>&1 &
+      (cd "$HOLMES_REPO_DIR" && exec "$PYTHON_BIN" -u server.py) > >("$PYTHON_BIN" "$ROOT_DIR/scripts/rotate_log.py" "$LOG_DIR/holmes.log") 2>&1 &
     fi
     child_pid=$!
     printf '%s\n' "$child_pid" > "$STATE_DIR/holmes.pid"
@@ -132,7 +132,7 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 0' INT TERM
 
-holmes_supervisor >> "$LOG_DIR/holmes-supervisor.log" 2>&1 &
+holmes_supervisor > >("$PYTHON_BIN" "$ROOT_DIR/scripts/rotate_log.py" "$LOG_DIR/holmes-supervisor.log") 2>&1 &
 HOLMES_SUPERVISOR_PID=$!
 printf '%s\n' "$HOLMES_SUPERVISOR_PID" > "$STATE_DIR/holmes-supervisor.pid"
 
@@ -140,8 +140,9 @@ printf '%s\n' "$HOLMES_SUPERVISOR_PID" > "$STATE_DIR/holmes-supervisor.pid"
   cd "$ROOT_DIR/backend"
   export PYTHONPATH="$ROOT_DIR/backend${PYTHONPATH:+:$PYTHONPATH}"
   export HOLMES_PID_FILE="$STATE_DIR/holmes.pid"
-  exec "$PYTHON_BIN" -m uvicorn app.main:app --host "$UI_HOST" --port "$UI_PORT"
-) >> "$LOG_DIR/api.log" 2>&1 &
+  exec "$PYTHON_BIN" -m uvicorn app.main:app --host "$UI_HOST" --port "$UI_PORT" \
+    > >("$PYTHON_BIN" "$ROOT_DIR/scripts/rotate_log.py" "$LOG_DIR/api.log") 2>&1
+) &
 API_PID=$!
 printf '%s\n' "$API_PID" > "$STATE_DIR/api.pid"
 printf '%s\n' "$UI_PORT" > "$STATE_DIR/api.port"

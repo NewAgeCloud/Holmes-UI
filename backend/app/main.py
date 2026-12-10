@@ -21,6 +21,11 @@ from .database import database
 from .models import ChatRequest, RenameRequest, SettingsRequest
 from .model_sync import copilot_model_sync_loop, sync_copilot_models
 
+logging.basicConfig(
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+)
+
 LOGGER = logging.getLogger(__name__)
 
 

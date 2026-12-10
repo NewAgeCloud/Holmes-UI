@@ -1,18 +1,20 @@
 import { FilePlus2, MessageSquareText, Pencil, Search, Settings2, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { useTranslation } from '../i18n'
 import type { Conversation, Health } from '../types'
 
-export function timeAgo(value: string) {
+export function timeAgo(value: string, language: 'fr' | 'en' | 'ar' = 'fr', justNow = 'à l’instant', minutes = 'il y a {count} min', hours = 'il y a {count} h') {
   const elapsed = Math.max(0, Date.now() - new Date(value).getTime())
-  if (!Number.isFinite(elapsed)) return 'à l’instant'
-  if (elapsed < 60_000) return 'à l’instant'
-  if (elapsed < 3_600_000) return `il y a ${Math.floor(elapsed / 60_000)} min`
-  if (elapsed < 86_400_000) return `il y a ${Math.floor(elapsed / 3_600_000)} h`
-  return new Date(value).toLocaleDateString()
+  if (!Number.isFinite(elapsed)) return justNow
+  if (elapsed < 60_000) return justNow
+  if (elapsed < 3_600_000) return minutes.replace('{count}', Math.floor(elapsed / 60_000).toString())
+  if (elapsed < 86_400_000) return hours.replace('{count}', Math.floor(elapsed / 3_600_000).toString())
+  return new Date(value).toLocaleDateString(language)
 }
 
 function ServiceRow({ name, state, detail }: { name: string; state?: string; detail?: string }) {
-  return <div className="service-row"><span className={`service-indicator ${state === 'up' ? 'up' : 'down'}`} /><span>{name}</span><small>{detail ?? (state === 'up' ? 'connecté' : state === 'down' ? 'hors ligne' : '...')}</small></div>
+  const { t } = useTranslation()
+  return <div className="service-row"><span className={`service-indicator ${state === 'up' ? 'up' : 'down'}`} /><span>{name}</span><small>{detail ?? (state === 'up' ? t('connected') : state === 'down' ? t('offline') : '...')}</small></div>
 }
 
 type SidebarProps = {
@@ -32,32 +34,33 @@ type SidebarProps = {
 
 export function Sidebar(props: SidebarProps) {
   const { mobileMenu, setMobileMenu, conversations, selectedId, onSettings, search, setSearch, health, onNew, onSelect, onRename, onRemove } = props
+  const { t, language } = useTranslation()
   return <>
-    {mobileMenu && <button className="mobile-scrim" aria-label="Fermer le menu" onClick={() => setMobileMenu(false)} />}
+    {mobileMenu && <button className="mobile-scrim" aria-label={t('closeMenu')} onClick={() => setMobileMenu(false)} />}
     <aside className={`sidebar ${mobileMenu ? 'mobile-open' : ''}`}>
-      <Link to="/" className="brand" onClick={onNew} aria-label="Holmes UI — nouvelle investigation">
-        <img src="./brand/holmes-logo.svg" alt="Holmes UI — Observability Desk" />
+      <Link to="/" className="brand" onClick={onNew} aria-label={`${t('brand')} — ${t('newInvestigation')}`}>
+        <img src="./brand/holmes-logo.svg" alt={t('brand')} />
       </Link>
-      <button className="new-investigation" onClick={onNew}><FilePlus2 size={16} /><span>Nouvelle investigation</span><kbd>⌘ K</kbd></button>
-      <label className="search-box"><Search size={15} /><input placeholder="Rechercher..." value={search} onChange={(event) => setSearch(event.target.value)} /><kbd>/</kbd></label>
-      <div className="history-heading"><span>HISTORIQUE</span><span>{conversations.length.toString().padStart(2, '0')}</span></div>
+      <button className="new-investigation" onClick={onNew}><FilePlus2 size={16} /><span>{t('newInvestigation')}</span><kbd>⌘ K</kbd></button>
+      <label className="search-box"><Search size={15} /><input placeholder={t('search')} value={search} onChange={(event) => setSearch(event.target.value)} /><kbd>/</kbd></label>
+      <div className="history-heading"><span>{t('history')}</span><span>{conversations.length.toString().padStart(2, '0')}</span></div>
       <div className="conversation-list">
         {conversations.map((conversation) => <div key={conversation.id} className={`conversation-row ${selectedId === conversation.id && !onSettings ? 'selected' : ''}`}>
           <button className="conversation-open" onClick={() => onSelect(conversation.id)}>
-            <MessageSquareText size={15} /><span className="conversation-title">{conversation.title}</span><small>{timeAgo(conversation.updated_at)}</small>
+            <MessageSquareText size={15} /><span className="conversation-title">{conversation.title}</span><small>{timeAgo(conversation.updated_at, language, t('justNow'), t('minutesAgo'), t('hoursAgo'))}</small>
           </button>
           <div className="conversation-actions">
-            <button title="Renommer" aria-label="Renommer" onClick={() => onRename(conversation)}><Pencil size={13} /></button>
-            <button title="Supprimer" aria-label="Supprimer" onClick={() => onRemove(conversation.id)}><Trash2 size={13} /></button>
+            <button title={t('rename')} aria-label={t('rename')} onClick={() => onRename(conversation)}><Pencil size={13} /></button>
+            <button title={t('delete')} aria-label={t('delete')} onClick={() => onRemove(conversation.id)}><Trash2 size={13} /></button>
           </div>
         </div>)}
-        {!conversations.length && <div className="history-empty">Vos investigations apparaîtront ici.</div>}
+        {!conversations.length && <div className="history-empty">{t('historyEmpty')}</div>}
       </div>
       <div className="sidebar-bottom">
-        <div className="connection-title"><span>CONNEXIONS</span><span className="live-dot" /></div>
+        <div className="connection-title"><span>{t('connections')}</span><span className="live-dot" /></div>
         <ServiceRow name="HolmesGPT" state={health?.holmes.status} detail={health?.holmes.http_status ? `HTTP ${health.holmes.http_status}` : undefined} />
         <ServiceRow name="GitHub Copilot" state={health?.copilot ? 'up' : health ? 'down' : undefined} />
-        <div className="sidebar-footer"><span>SQLite <b className={health?.sqlite === 'up' ? 'text-mint' : 'text-muted'}>{health?.sqlite ?? '...'}</b></span><Link to="/settings" onClick={() => setMobileMenu(false)} className={onSettings ? 'settings-link active' : 'settings-link'}><Settings2 size={15} />Configuration</Link></div>
+        <div className="sidebar-footer"><span>SQLite <b className={health?.sqlite === 'up' ? 'text-mint' : 'text-muted'}>{health?.sqlite ?? '...'}</b></span><Link to="/settings" onClick={() => setMobileMenu(false)} className={onSettings ? 'settings-link active' : 'settings-link'}><Settings2 size={15} />{t('configuration')}</Link></div>
       </div>
     </aside>
   </>

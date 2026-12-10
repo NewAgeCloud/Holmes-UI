@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { CircleHelp, Menu, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { apiFetch } from './api'
+import { useTranslation } from './i18n'
 import type { AppSettings, Conversation, ConversationContext, CopilotQuota, Health, Message, PendingApproval, ToolStep } from './types'
 import { Sidebar } from './components/Sidebar'
 import { ChatView } from './components/ChatView'
@@ -73,6 +74,7 @@ function parseFrame(block: string): StreamFrame | null {
 }
 
 function App() {
+  const { t, language, setLanguage } = useTranslation()
   const [conversations, setConversations] = useState<Conversation[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [messages, setMessages] = useState<Message[]>([])
@@ -91,7 +93,7 @@ function App() {
   const bottomRef = useRef<HTMLDivElement>(null)
   const location = useLocation()
   const navigate = useNavigate()
-  const onPrompts = location.pathname === '/prompts' && (settings?.show_prompts ?? false)
+  const onPrompts = location.pathname === '/prompts' && (settings?.show_prompts ?? true)
   const onSettings = location.pathname === '/settings' || location.pathname === '/prompts'
   const activeModel = selectedId
     ? conversations.find((conversation) => conversation.id === selectedId)?.model ?? chatModel
@@ -423,17 +425,17 @@ function App() {
     />
     <main className="main-area">
       <header className="topbar">
-        <div className="crumb"><button className="sidebar-toggle" onClick={toggleSidebar} title={collapsed ? 'Afficher le menu' : 'Masquer le menu'} aria-label={collapsed ? 'Afficher le menu' : 'Masquer le menu'}>{collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}</button><b>{onSettings ? 'CONFIGURATION' : 'INVESTIGATION'}</b></div>
-        <div className="topbar-right"><div className={`topbar-quota ${quotaUsedPercent !== null && quotaUsedPercent > 80 ? 'quota-warning' : ''}`} title="Quota de requêtes premium fourni par GitHub Copilot"><span>QUOTA COPILOT</span><strong>{quota && quotaUsedPercent !== null ? `${Math.max(0, quota.total - quota.remaining).toLocaleString('fr-FR')} / ${quota.total.toLocaleString('fr-FR')} · ${quotaUsedPercent.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} % consommé` : 'Indisponible'}</strong></div><button className="mobile-menu" onClick={() => setMobileMenu(true)} aria-label="Ouvrir le menu"><Menu size={17} /></button><span className={`system-pill ${health?.holmes.status === 'up' ? 'ready' : 'waiting'}`}><i />{health?.holmes.status === 'up' ? 'SYSTÈME OPÉRATIONNEL' : 'RECONNEXION EN COURS'}</span><button className="help-button" title="État du système actualisé automatiquement"><CircleHelp size={17} /></button></div>
+        <div className="crumb"><button className="sidebar-toggle" onClick={toggleSidebar} title={collapsed ? t('showMenu') : t('hideMenu')} aria-label={collapsed ? t('showMenu') : t('hideMenu')}>{collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}</button><b>{onSettings ? t('configuration').toUpperCase() : t('investigation').toUpperCase()}</b></div>
+        <div className="topbar-right"><label className="language-picker" title={t('language')}><span className="sr-only">{t('language')}</span><select value={language} onChange={(event) => setLanguage(event.target.value as 'fr' | 'en' | 'ar')} aria-label={t('language')}><option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option></select></label><div className={`topbar-quota ${quotaUsedPercent !== null && quotaUsedPercent > 80 ? 'quota-warning' : ''}`} title="Quota de requêtes premium fourni par GitHub Copilot"><span>{t('copilotQuota')}</span><strong>{quota && quotaUsedPercent !== null ? `${Math.max(0, quota.total - quota.remaining).toLocaleString(language)} / ${quota.total.toLocaleString(language)} · ${t('consumed', { count: quotaUsedPercent.toLocaleString(language, { maximumFractionDigits: 1 }) })}` : t('unavailable')}</strong></div><button className="mobile-menu" onClick={() => setMobileMenu(true)} aria-label={t('openMenu')}><Menu size={17} /></button><span className={`system-pill ${health?.holmes.status === 'up' ? 'ready' : 'waiting'}`}><i />{health?.holmes.status === 'up' ? t('systemReady') : t('reconnecting')}</span><button className="help-button" title={t('systemStatus')}><CircleHelp size={17} /></button></div>
       </header>
       {onSettings
         ? <>
           <nav className="config-sections">
-            <Link to="/settings" className={!onPrompts ? 'active' : ''}>Configuration</Link>
-            {settings?.show_prompts && <Link to="/prompts" className={onPrompts ? 'active' : ''}>Prompts et contextes</Link>}
+            <Link to="/settings" className={!onPrompts ? 'active' : ''}>{t('configuration')}</Link>
+            {(settings?.show_prompts ?? true) && <Link to="/prompts" className={onPrompts ? 'active' : ''}>{t('promptsContexts')}</Link>}
           </nav>
           {onPrompts
-            ? <PromptsPage enabled={settings?.show_prompts ?? false} />
+            ? <PromptsPage enabled={settings?.show_prompts ?? true} />
             : <SettingsPage settings={settings} updateSettings={setSettings} copilotConnected={health?.copilot ?? false} refreshHealth={refreshHealth} />}
         </>
         : <ChatView messages={messages} draft={draft} setDraft={setDraft} sendMessage={sendMessage} streaming={streaming} stopStream={stopStream} error={error} bottomRef={bottomRef} model={activeModel} models={settings?.models ?? []} canChooseModel={!selectedId && messages.length === 0} onModelChange={setChatModel} context={context} />}

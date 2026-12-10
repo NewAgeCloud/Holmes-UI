@@ -341,6 +341,14 @@ kbd { font-family: 'DM Mono', monospace; font-size: 10px; }
 .save-led { width: 5px; height: 5px; background: #8dac9b; }
 .save-button { min-height: 35px; }
 
+.language-picker select { height: 28px; min-width: 58px; border: 1px solid var(--line); border-radius: 5px; background: #172125; color: #e6eeed; color-scheme: dark; padding: 0 7px; font-family: 'DM Mono', monospace; font-size: 9px; cursor: pointer; }
+.language-picker select option { background: #172125; color: #e6eeed; }
+
+html[dir='rtl'] body { text-align: right; }
+html[dir='rtl'] .crumb, html[dir='rtl'] .topbar-right, html[dir='rtl'] .sidebar-footer, html[dir='rtl'] .composer-footer, html[dir='rtl'] .message-meta { direction: rtl; }
+html[dir='rtl'] .message-body { text-align: right; }
+html[dir='rtl'] .sidebar-toggle svg { transform: scaleX(-1); }
+
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes pulse { 50% { opacity: .4; box-shadow: 0 0 0 transparent; } }
 @keyframes blink { 0%, 70%, 100% { opacity: .28; transform: translateY(0); } 35% { opacity: 1; transform: translateY(-2px); } }

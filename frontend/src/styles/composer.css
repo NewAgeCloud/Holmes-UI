@@ -1,0 +1,16 @@
+﻿.context-led, .save-led, .hint-led { width: 5px; height: 5px; border-radius: 50%; background: var(--mint); }
+.composer { width: min(100%, 840px); margin: 0 auto; padding: 8px 9px 6px 13px; border: 1px solid #354449; border-radius: 6px; background: #182226; box-shadow: 0 8px 28px #0000001a; transition: border-color .15s; }
+.composer:focus-within { border-color: #567462; }
+.composer textarea { display: block; width: 100%; min-height: 29px; max-height: 130px; resize: vertical; border: 0; outline: 0; color: #e2eae8; background: transparent; font-size: 11px; line-height: 1.55; }
+.composer textarea::placeholder { color: #758387; }
+.composer-footer { display: flex; align-items: center; justify-content: space-between; min-height: 30px; color: #748185; font-family: 'DM Mono', monospace; font-size: 8px; }
+.composer-footer kbd { color: #a1aeae; }
+.shortcut-sep { margin: 0 5px; color: #455256; }
+.send-button, .stop-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 29px; height: 27px; border: 1px solid #44725c; border-radius: 4px; color: #d8f7e7; background: #284638; cursor: pointer; }
+.send-button:disabled { border-color: #344146; color: #657276; background: #202a2d; cursor: default; }
+.send-button:not(:disabled):hover, .stop-button:hover { background: #345b46; }
+.stop-button { width: auto; padding: 0 9px; border-color: #634747; color: #f1a0a0; background: #352627; font-family: 'DM Mono', monospace; font-size: 9px; }
+.stop-button:hover { background: #4a3030; }
+.composer-disclaimer { width: min(100%, 840px); margin: 7px auto 0; color: #657276; font-size: 8px; text-align: center; }
+
+.settings-scroll { width: min(100%, 1030px); min-height: 0; overflow-y: auto; align-self: center; padding: 32px 48px 25px; scrollbar-color: #344448 transparent; scrollbar-width: thin; }

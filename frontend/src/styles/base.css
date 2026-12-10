@@ -1,0 +1,35 @@
+﻿@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  font-family: 'Manrope', 'Segoe UI', sans-serif;
+  color: #e6eeed;
+  background: #101619;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  --bg: #101619;
+  --surface: #151e22;
+  --surface-raised: #192428;
+  --surface-soft: #1d292d;
+  --line: #2a383d;
+  --line-soft: #222f33;
+  --text: #e6eeed;
+  --muted: #8d9b9e;
+  --faint: #647276;
+  --mint: #85e3bc;
+  --mint-dim: #254c40;
+  --amber: #f0b968;
+  --red: #ef8585;
+  --blue: #82a8ff;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { width: 100%; min-width: 320px; min-height: 100%; height: 100%; margin: 0; }
+body { background: var(--bg); }
+button, input, textarea { font: inherit; }
+button { color: inherit; }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+a { color: inherit; text-decoration: none; }
+::selection { background: #477562; color: white; }
+

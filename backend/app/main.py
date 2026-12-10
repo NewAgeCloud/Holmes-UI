@@ -16,7 +16,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, StreamingResponse
 
 from . import config
-from .copilot import router as copilot_router
+from .copilot import model_context_limit, router as copilot_router
 from .database import database
 from .models import ChatRequest, RenameRequest, SettingsRequest
 from .model_sync import copilot_model_sync_loop, sync_copilot_models
@@ -156,6 +156,21 @@ async def get_conversation(conversation_id: str) -> dict[str, Any]:
     if conversation is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
     return conversation
+
+
+@app.get("/api/conversations/{conversation_id}/context")
+async def conversation_context(conversation_id: str) -> dict[str, Any]:
+    conversation = await database.get_conversation(conversation_id)
+    if conversation is None:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    history = await database.get_raw_history(conversation_id)
+    source = "history" if history else "messages"
+    content = history or [
+        {"role": message["role"], "content": message["content"], "tool_calls": message.get("tool_calls", [])}
+        for message in conversation.get("messages", [])
+    ]
+    estimated_tokens = (len(json.dumps(content, ensure_ascii=False).encode("utf-8")) + 3) // 4 if content else None
+    return {"estimated_tokens": estimated_tokens, "limit": await model_context_limit(conversation["model"]), "source": source if content else None}
 
 
 @app.delete("/api/conversations/{conversation_id}", status_code=204)

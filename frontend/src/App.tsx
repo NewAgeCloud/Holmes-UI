@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { CircleHelp, Menu } from 'lucide-react'
 import { apiFetch } from './api'
-import type { AppSettings, Conversation, Health, Message, PendingApproval, ToolStep } from './types'
+import type { AppSettings, Conversation, ConversationContext, CopilotQuota, Health, Message, PendingApproval, ToolStep } from './types'
 import { Sidebar } from './components/Sidebar'
 import { ChatView } from './components/ChatView'
 import type { ToolDecision } from './components/ChatView'
@@ -77,6 +77,8 @@ function App() {
   const [messages, setMessages] = useState<Message[]>([])
   const [search, setSearch] = useState('')
   const [health, setHealth] = useState<Health | null>(null)
+  const [context, setContext] = useState<ConversationContext | null>(null)
+  const [quota, setQuota] = useState<CopilotQuota | null>(null)
   const [draft, setDraft] = useState('')
   const [streaming, setStreaming] = useState(false)
   const [error, setError] = useState('')
@@ -91,6 +93,7 @@ function App() {
   const activeModel = selectedId
     ? conversations.find((conversation) => conversation.id === selectedId)?.model ?? chatModel
     : chatModel || settings?.model || ''
+  const quotaUsedPercent = quota ? 100 - quota.percent_remaining : null
 
   async function refreshConversations(query = '') {
     try {
@@ -117,18 +120,48 @@ function App() {
     }
   }
 
+  async function refreshQuota() {
+    try {
+      const result = await apiFetch<{ quota: CopilotQuota | null }>('auth/copilot/quota')
+      setQuota(result.quota)
+    } catch {
+      setQuota(null)
+    }
+  }
+
   useEffect(() => {
     void refreshConversations()
     void refreshHealth()
     void refreshSettings()
     const healthTimer = window.setInterval(() => void refreshHealth(), 15_000)
     const historyTimer = window.setInterval(() => void refreshConversations(), 30_000)
+    const quotaTimer = window.setInterval(() => void refreshQuota(), 60_000)
     return () => {
       window.clearInterval(healthTimer)
       window.clearInterval(historyTimer)
+      window.clearInterval(quotaTimer)
       controller.current?.abort()
     }
   }, [])
+
+  useEffect(() => {
+    if (!streaming) void refreshQuota()
+  }, [streaming])
+
+  useEffect(() => {
+    let cancelled = false
+    setContext(selectedId ? null : { estimated_tokens: 0, limit: null, source: null })
+    if (selectedId && !streaming) {
+      void apiFetch<ConversationContext>(`conversations/${encodeURIComponent(selectedId)}/context`)
+        .then((result) => { if (!cancelled) setContext(result) })
+        .catch(() => { if (!cancelled) setContext(null) })
+    } else if (!selectedId && activeModel && !streaming) {
+      void apiFetch<{ limit: number | null }>(`auth/copilot/context-limit?model=${encodeURIComponent(activeModel)}`)
+        .then((result) => { if (!cancelled) setContext({ estimated_tokens: 0, limit: result.limit, source: null }) })
+        .catch(() => { if (!cancelled) setContext({ estimated_tokens: 0, limit: null, source: null }) })
+    }
+    return () => { cancelled = true }
+  }, [selectedId, streaming, activeModel])
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => bottomRef.current?.scrollIntoView({ behavior: 'auto', block: 'end' }))
@@ -381,11 +414,11 @@ function App() {
     <main className="main-area">
       <header className="topbar">
         <div className="crumb"><span>WORKSPACE</span><span className="crumb-slash">/</span><b>{onSettings ? 'CONFIGURATION' : 'INVESTIGATION'}</b></div>
-        <div className="topbar-right"><button className="mobile-menu" onClick={() => setMobileMenu(true)} aria-label="Ouvrir le menu"><Menu size={17} /></button><span className={`system-pill ${health?.holmes.status === 'up' ? 'ready' : 'waiting'}`}><i />{health?.holmes.status === 'up' ? 'SYSTÈME OPÉRATIONNEL' : 'RECONNEXION EN COURS'}</span><button className="help-button" title="État du système actualisé automatiquement"><CircleHelp size={17} /></button></div>
+        <div className="topbar-right"><div className={`topbar-quota ${quotaUsedPercent !== null && quotaUsedPercent > 80 ? 'quota-warning' : ''}`} title="Quota de requêtes premium fourni par GitHub Copilot"><span>QUOTA COPILOT</span><strong>{quota && quotaUsedPercent !== null ? `${Math.max(0, quota.total - quota.remaining).toLocaleString('fr-FR')} / ${quota.total.toLocaleString('fr-FR')} · ${quotaUsedPercent.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} % consommé` : 'Indisponible'}</strong></div><button className="mobile-menu" onClick={() => setMobileMenu(true)} aria-label="Ouvrir le menu"><Menu size={17} /></button><span className={`system-pill ${health?.holmes.status === 'up' ? 'ready' : 'waiting'}`}><i />{health?.holmes.status === 'up' ? 'SYSTÈME OPÉRATIONNEL' : 'RECONNEXION EN COURS'}</span><button className="help-button" title="État du système actualisé automatiquement"><CircleHelp size={17} /></button></div>
       </header>
       {onSettings
         ? <SettingsPage settings={settings} updateSettings={setSettings} copilotConnected={health?.copilot ?? false} refreshHealth={refreshHealth} />
-        : <ChatView messages={messages} draft={draft} setDraft={setDraft} sendMessage={sendMessage} streaming={streaming} stopStream={stopStream} error={error} bottomRef={bottomRef} model={activeModel} models={settings?.models ?? []} canChooseModel={!selectedId && messages.length === 0} onModelChange={setChatModel} />}
+        : <ChatView messages={messages} draft={draft} setDraft={setDraft} sendMessage={sendMessage} streaming={streaming} stopStream={stopStream} error={error} bottomRef={bottomRef} model={activeModel} models={settings?.models ?? []} canChooseModel={!selectedId && messages.length === 0} onModelChange={setChatModel} context={context} />}
     </main>
   </div>
 }

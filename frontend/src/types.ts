@@ -40,6 +40,20 @@ export type Health = {
   copilot: boolean
 }
 
+export type ConversationContext = {
+  estimated_tokens: number | null
+  limit: number | null
+  source: 'history' | 'messages' | null
+}
+
+export type CopilotQuota = {
+  kind: 'premium_requests'
+  total: number
+  remaining: number
+  percent_remaining: number
+  reset_date: string | null
+}
+
 export type MCPServer = {
   name: string
   description: string

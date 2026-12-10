@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import math
 import os
 import tempfile
 import time
@@ -20,11 +21,98 @@ DEVICE_URL = "https://github.com/login/device/code"
 TOKEN_URL = "https://github.com/login/oauth/access_token"
 COPILOT_USER_URL = "https://api.github.com/copilot_internal/user"
 COPILOT_TOKEN_URL = "https://api.github.com/copilot_internal/v2/token"
+COPILOT_MODELS_URL = "https://api.githubcopilot.com/models"
 _devices: dict[str, dict[str, Any]] = {}
 
 
 class PollRequest(BaseModel):
     device_code: str
+
+
+def _quota_from_user(payload: Any) -> dict[str, Any] | None:
+    if not isinstance(payload, dict):
+        return None
+    snapshots = payload.get("quota_snapshots")
+    if not isinstance(snapshots, dict):
+        return None
+    quota = snapshots.get("premium_interactions")
+    if not isinstance(quota, dict) or quota.get("unlimited") is True:
+        return None
+    entitlement = quota.get("entitlement")
+    remaining = quota.get("remaining")
+    percentage = quota.get("percent_remaining")
+    if not all(isinstance(value, (int, float)) and not isinstance(value, bool) for value in (entitlement, remaining, percentage)):
+        return None
+    if not all(math.isfinite(value) for value in (entitlement, remaining, percentage)) or entitlement <= 0 or remaining < 0 or not 0 <= percentage <= 100:
+        return None
+    return {
+        "kind": "premium_requests",
+        "total": entitlement,
+        "remaining": remaining,
+        "percent_remaining": percentage,
+        "reset_date": payload.get("quota_reset_date"),
+    }
+
+
+def _oauth_token() -> str:
+    token_path = LITELLM_HOME / "oauth-token"
+    if not token_path.is_file():
+        token_path = LITELLM_HOME / "access-token"
+    return token_path.read_text(encoding="utf-8").strip()
+
+
+def _model_context_limit(payload: Any, model: str) -> int | None:
+    if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+        return None
+    model_id = model.removeprefix("github_copilot/")
+    for entry in payload["data"]:
+        if not isinstance(entry, dict) or entry.get("id") != model_id:
+            continue
+        capabilities = entry.get("capabilities")
+        limits = capabilities.get("limits") if isinstance(capabilities, dict) else None
+        limit = limits.get("max_prompt_tokens") if isinstance(limits, dict) else None
+        return limit if isinstance(limit, int) and not isinstance(limit, bool) and limit > 0 else None
+    return None
+
+
+async def model_context_limit(model: str) -> int | None:
+    if not model.startswith("github_copilot/"):
+        return None
+    try:
+        token = _oauth_token()
+        if not token:
+            return None
+        async with httpx.AsyncClient(timeout=5) as client:
+            response = await client.get(
+                COPILOT_MODELS_URL,
+                headers={"Authorization": f"Bearer {token}", "Accept": "application/json", **COPILOT_HEADERS},
+            )
+            response.raise_for_status()
+        return _model_context_limit(response.json(), model)
+    except (OSError, httpx.HTTPError, ValueError):
+        return None
+
+
+@router.get("/context-limit")
+async def copilot_context_limit(model: str) -> dict[str, int | None]:
+    return {"limit": await model_context_limit(model)}
+
+
+@router.get("/quota")
+async def copilot_quota() -> dict[str, Any]:
+    try:
+        token = _oauth_token()
+        if not token:
+            return {"quota": None}
+        async with httpx.AsyncClient(timeout=5) as client:
+            response = await client.get(
+                COPILOT_USER_URL,
+                headers={"Authorization": f"token {token}", "Accept": "application/json", **COPILOT_HEADERS},
+            )
+            response.raise_for_status()
+        return {"quota": _quota_from_user(response.json())}
+    except (OSError, httpx.HTTPError, ValueError):
+        return {"quota": None}
 
 
 def _atomic_write(path: Path, content: str) -> None:

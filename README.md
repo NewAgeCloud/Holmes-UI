@@ -6,6 +6,8 @@ A single-user web application for investigating systems with HolmesGPT. It inclu
 
 The application has no built-in login. Keep it on a trusted local network or put it behind an authenticated reverse proxy before exposing it to other users. HolmesGPT, SQLite, and the UI backend bind to `127.0.0.1` by default. Grafana and its MCP server are configured and operated independently.
 
+The chat displays an approximate context size based on the saved HolmesGPT history (one token per four UTF-8 bytes of serialized data). Before the first message, it displays zero saved tokens and the selected model's input limit when available. When the raw history is unavailable, the estimate uses saved messages and tool results and is marked as partial. This is not a tokenizer count and excludes any instructions or context added internally by HolmesGPT, so the consumed percentage is only a rough estimate. A percentage is shown only when the Copilot model catalog supplies an input limit. The Copilot quota indicator shows premium requests when GitHub supplies a finite quota; other subscription types, including AI credits when not exposed by that endpoint, are shown as unavailable. Both indicators refresh after a response, and the Copilot quota is also refreshed periodically.
+
 ## Screenshots
 
 ### Investigation workspace

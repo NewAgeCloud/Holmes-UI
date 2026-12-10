@@ -7,6 +7,7 @@ import { Sidebar } from './components/Sidebar'
 import { ChatView } from './components/ChatView'
 import type { ToolDecision } from './components/ChatView'
 import { SettingsPage } from './components/SettingsPage'
+import { PromptsPage } from './components/PromptsPage'
 
 type StreamFrame = { event: string; data: unknown }
 
@@ -90,6 +91,7 @@ function App() {
   const location = useLocation()
   const navigate = useNavigate()
   const onSettings = location.pathname === '/settings'
+  const onPrompts = location.pathname === '/prompts'
   const activeModel = selectedId
     ? conversations.find((conversation) => conversation.id === selectedId)?.model ?? chatModel
     : chatModel || settings?.model || ''
@@ -406,6 +408,8 @@ function App() {
       setSearch={setSearch}
       health={health}
       onSettings={onSettings}
+      onPrompts={onPrompts}
+      showPrompts={settings?.show_prompts ?? false}
       onNew={newInvestigation}
       onSelect={(id) => void selectConversation(id)}
       onRename={(conversation) => void renameConversation(conversation)}
@@ -413,12 +417,13 @@ function App() {
     />
     <main className="main-area">
       <header className="topbar">
-        <div className="crumb"><span>WORKSPACE</span><span className="crumb-slash">/</span><b>{onSettings ? 'CONFIGURATION' : 'INVESTIGATION'}</b></div>
+        <div className="crumb"><span>WORKSPACE</span><span className="crumb-slash">/</span><b>{onSettings ? 'CONFIGURATION' : onPrompts ? 'PROMPTS' : 'INVESTIGATION'}</b></div>
         <div className="topbar-right"><div className={`topbar-quota ${quotaUsedPercent !== null && quotaUsedPercent > 80 ? 'quota-warning' : ''}`} title="Quota de requêtes premium fourni par GitHub Copilot"><span>QUOTA COPILOT</span><strong>{quota && quotaUsedPercent !== null ? `${Math.max(0, quota.total - quota.remaining).toLocaleString('fr-FR')} / ${quota.total.toLocaleString('fr-FR')} · ${quotaUsedPercent.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} % consommé` : 'Indisponible'}</strong></div><button className="mobile-menu" onClick={() => setMobileMenu(true)} aria-label="Ouvrir le menu"><Menu size={17} /></button><span className={`system-pill ${health?.holmes.status === 'up' ? 'ready' : 'waiting'}`}><i />{health?.holmes.status === 'up' ? 'SYSTÈME OPÉRATIONNEL' : 'RECONNEXION EN COURS'}</span><button className="help-button" title="État du système actualisé automatiquement"><CircleHelp size={17} /></button></div>
       </header>
       {onSettings
         ? <SettingsPage settings={settings} updateSettings={setSettings} copilotConnected={health?.copilot ?? false} refreshHealth={refreshHealth} />
-        : <ChatView messages={messages} draft={draft} setDraft={setDraft} sendMessage={sendMessage} streaming={streaming} stopStream={stopStream} error={error} bottomRef={bottomRef} model={activeModel} models={settings?.models ?? []} canChooseModel={!selectedId && messages.length === 0} onModelChange={setChatModel} context={context} />}
+        : onPrompts ? <PromptsPage enabled={settings?.show_prompts ?? false} />
+          : <ChatView messages={messages} draft={draft} setDraft={setDraft} sendMessage={sendMessage} streaming={streaming} stopStream={stopStream} error={error} bottomRef={bottomRef} model={activeModel} models={settings?.models ?? []} canChooseModel={!selectedId && messages.length === 0} onModelChange={setChatModel} context={context} />}
     </main>
   </div>
 }

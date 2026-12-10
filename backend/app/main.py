@@ -13,7 +13,7 @@ from typing import Any
 import aiosqlite
 import httpx
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
 from . import config
 from .copilot import model_context_limit, router as copilot_router
@@ -56,6 +56,44 @@ def _data(value: str) -> Any:
         return json.loads(value)
     except (TypeError, json.JSONDecodeError):
         return value
+
+
+def _prompt_files() -> dict[str, list[dict[str, str]]]:
+    result = {}
+    for kind, directory in (("system", config.SYSTEM_PROMPTS_DIR), ("contexts", config.CONTEXTS_DIR)):
+        try:
+            files = sorted(directory.iterdir(), key=lambda path: path.name)
+        except FileNotFoundError:
+            files = []
+        entries = []
+        for path in files:
+            if path.is_file():
+                content = path.read_text(encoding="utf-8").strip()
+                if content:
+                    entries.append({"name": path.name, "content": content})
+        result[kind] = entries
+    return result
+
+
+def _additional_system_prompt() -> str | None:
+    files = _prompt_files()
+    sections = []
+    for kind, label in (("system", "System instructions"), ("contexts", "Context")):
+        if files[kind]:
+            sections.append(f"{label}:\n" + "\n\n".join(entry["content"] for entry in files[kind]))
+    return "\n\n".join(sections) or None
+
+
+def _without_history(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {
+            key: _without_history(item)
+            for key, item in value.items()
+            if not (key in ("conversation_history", "history", "messages") and isinstance(item, list))
+        }
+    if isinstance(value, list):
+        return [_without_history(item) for item in value]
+    return value
 
 
 def _find_history(value: Any) -> list[Any] | None:
@@ -188,6 +226,11 @@ async def rename_conversation(conversation_id: str, request: RenameRequest) -> d
 
 @app.post("/api/chat/stream")
 async def chat_stream(request: ChatRequest) -> StreamingResponse:
+    try:
+        additional_system_prompt = _additional_system_prompt()
+    except (OSError, UnicodeError):
+        LOGGER.exception("Could not read Holmes prompt files")
+        raise HTTPException(status_code=500, detail="Could not read Holmes prompt files")
     conversation_id = request.conversation_id or str(uuid.uuid4())
     if request.tool_decisions and not request.conversation_id:
         raise HTTPException(status_code=400, detail="A conversation is required to approve a tool")
@@ -229,6 +272,7 @@ async def chat_stream(request: ChatRequest) -> StreamingResponse:
             found_history = _find_history(payload)
             if found_history is not None:
                 completed_history = found_history
+            payload = _without_history(payload)
             if event_name == "start_tool_calling":
                 tool_calls.append({"id": _tool_id(payload), "name": _tool_name(payload), "status": "running", "start": payload})
             elif event_name == "tool_calling_result":
@@ -277,6 +321,7 @@ async def chat_stream(request: ChatRequest) -> StreamingResponse:
                         "ask": ask,
                         "model": model,
                         "conversation_history": history,
+                        **({"additional_system_prompt": additional_system_prompt} if additional_system_prompt else {}),
                         "stream": True,
                         "enable_tool_approval": True,
                         **({"tool_decisions": [decision.model_dump(exclude_none=True) for decision in request.tool_decisions]} if request.tool_decisions else {}),
@@ -329,6 +374,17 @@ async def chat_stream(request: ChatRequest) -> StreamingResponse:
             "X-Conversation-Id": conversation_id,
         },
     )
+
+
+@app.get("/api/prompts")
+async def get_prompts() -> JSONResponse:
+    if not config.SHOW_PROMPTS:
+        raise HTTPException(status_code=404, detail="Not found")
+    try:
+        return JSONResponse(_prompt_files(), headers={"Cache-Control": "no-store"})
+    except (OSError, UnicodeError):
+        LOGGER.exception("Could not read Holmes prompt files")
+        raise HTTPException(status_code=500, detail="Could not read Holmes prompt files")
 
 
 @app.get("/api/settings")

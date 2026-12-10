@@ -11,6 +11,9 @@ import yaml
 HOME = Path.home()
 APP_HOME = Path(os.getenv("HOLMES_UI_HOME", HOME / ".holmes-ui"))
 HOLMES_HOME = Path(os.getenv("HOLMES_HOME", HOME / ".holmes"))
+SYSTEM_PROMPTS_DIR = Path(os.getenv("HOLMES_SYSTEM_PROMPTS_DIR", HOLMES_HOME / "prompts" / "system")).expanduser()
+CONTEXTS_DIR = Path(os.getenv("HOLMES_CONTEXTS_DIR", HOLMES_HOME / "prompts" / "contexts")).expanduser()
+SHOW_PROMPTS = os.getenv("HOLMES_UI_SHOW_PROMPTS", "false").strip().lower() in ("1", "true", "yes", "on")
 LITELLM_HOME = Path(os.getenv("LITELLM_HOME", HOME / ".config" / "litellm" / "github_copilot"))
 DB_PATH = Path(os.getenv("HOLMES_UI_DB", APP_HOME / "history.db"))
 APP_SETTINGS_PATH = APP_HOME / "settings.yaml"
@@ -119,6 +122,7 @@ def default_settings() -> dict[str, Any]:
             })
     return {
         "model": str(model),
+        "show_prompts": SHOW_PROMPTS,
         "models": sorted(set(models + ([str(configured_model)] if configured_model else []))),
         "holmes_url": holmes_base_url(),
         "mcp_servers": sorted(server_list, key=lambda server: server["name"].lower()),

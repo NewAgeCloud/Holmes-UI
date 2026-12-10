@@ -194,6 +194,12 @@ npm --prefix frontend run build
 
 ## Configuration and model sync
 
+The backend reads UTF-8 files directly inside `~/.holmes/prompts/system` and `~/.holmes/prompts/contexts` and sends their contents to HolmesGPT as additional system instructions. Files are loaded in filename order for each request; empty files and subdirectories are ignored. Missing directories are optional, but unreadable files or directories fail the request. Set `HOLMES_SYSTEM_PROMPTS_DIR` and `HOLMES_CONTEXTS_DIR` to override the respective directories. By default, both paths follow `HOLMES_HOME` when it is set. Restart the backend after changing environment variables; file edits take effect on the next new chat turn. An approval resumes the system prompt saved with the pending conversation.
+
+By default, these files are not displayed directly in the UI, and raw conversation history is kept on the backend, but the model can still reveal or use their contents in its responses or tool calls. The raw history can contain the instructions and is stored in the local SQLite database. Restrict access to the files, database, HolmesGPT server, and any model provider or tracing service accordingly.
+
+To enable the read-only **Prompts et contextes** page, set `HOLMES_UI_SHOW_PROMPTS=true` before starting the backend. It is disabled by default; `false` disables both the navigation link and the prompts API. Restart the backend after changing this variable. Anyone with access to the UI can read these files when enabled, so protect access with an authenticated reverse proxy.
+
 The launcher creates `~/.holmes/config.yaml` and `~/.holmes/model_list.yaml` only when they do not already exist. The settings page stores the Holmes URL and selected model. Configured MCP servers and ToolSets are shown read-only; they and Grafana credentials are managed outside this application, in the configuration used by HolmesGPT. The UI renders images, metrics, logs, alerts, and panel iframe URLs returned by HolmesGPT. GitHub Copilot models are synchronized at application startup, after OAuth login, and every 24 hours. The sync preserves other providers and manual model entries, adds Copilot headers, and removes only stale entries managed by the sync process.
 
 The application first tries Holmes model reload endpoints. If the running Holmes version does not expose one, the managed Holmes process is restarted through its PID file. A Holmes process started outside this launcher and without a reload endpoint must be restarted manually.

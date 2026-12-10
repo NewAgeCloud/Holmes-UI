@@ -78,6 +78,18 @@ kbd { font-family: 'DM Mono', monospace; font-size: 10px; }
 .text-muted { color: #d78a8a; text-transform: uppercase; }
 .settings-link { display: inline-flex; align-items: center; gap: 5px; color: #a7b3b4; font-family: 'Manrope', sans-serif; font-size: 10px; }
 .settings-link:hover, .settings-link.active { color: var(--mint); }
+.sidebar-prompts { display: flex; margin: 12px 3px 0; min-height: 24px; }
+.prompts-page { width: 100%; }
+.prompts-refresh { flex-shrink: 0; }
+.prompts-tabs { display: flex; gap: 20px; border-bottom: 1px solid var(--line); }
+.prompts-tabs button { display: flex; align-items: center; gap: 8px; padding: 11px 2px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font-size: 11px; cursor: pointer; }
+.prompts-tabs button.active { border-bottom-color: var(--mint); color: var(--text); }
+.prompts-tabs button span { color: var(--faint); font-family: 'DM Mono', monospace; font-size: 9px; }
+.prompt-files { display: grid; gap: 0; }
+.prompt-file { min-width: 0; padding: 20px 0; border-bottom: 1px solid var(--line-soft); }
+.prompt-file h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; color: var(--mint); font-size: 11px; overflow-wrap: anywhere; }
+.prompt-file h2 svg { flex: 0 0 auto; }
+.prompt-file pre { margin: 0; color: #c4cecd; font-family: 'DM Mono', monospace; font-size: 11px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .main-area { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .topbar { height: 57px; flex: 0 0 57px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line-soft); padding: 0 30px; }

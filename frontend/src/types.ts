@@ -72,4 +72,5 @@ export type AppSettings = {
   holmes_url: string
   mcp_servers: MCPServer[]
   toolsets: ToolSet[]
+  show_prompts: boolean
 }

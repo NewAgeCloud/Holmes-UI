@@ -56,6 +56,19 @@ class PromptFileTests(unittest.TestCase):
             )
             self.assertEqual(json.loads(result), [str(Path(temporary) / "prompts" / "system"), str(Path(temporary) / "prompts" / "contexts")])
 
+    def test_contexts_are_not_included_in_system_prompt(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            system = root / "system"
+            contexts = root / "contexts"
+            system.mkdir()
+            contexts.mkdir()
+            (contexts / "context.md").write_text("private context", encoding="utf-8")
+            with patch("app.config.SYSTEM_PROMPTS_DIR", system), patch("app.config.CONTEXTS_DIR", contexts):
+                self.assertIsNone(_additional_system_prompt())
+                (system / "rules.md").write_text("private instructions", encoding="utf-8")
+                self.assertEqual(_additional_system_prompt(), "System instructions:\nprivate instructions")
+
 
 class PromptStreamTests(unittest.IsolatedAsyncioTestCase):
     async def test_prompt_endpoint_is_gated_and_uses_same_files(self):
@@ -83,7 +96,7 @@ class PromptStreamTests(unittest.IsolatedAsyncioTestCase):
             contexts.mkdir()
             (system / "rules.txt").write_text("private instructions", encoding="utf-8")
             (contexts / "service.txt").write_text("private context", encoding="utf-8")
-            history = [{"role": "system", "content": "private instructions and private context"}, {"role": "user", "content": "Hello"}]
+            history = [{"role": "system", "content": "private instructions"}, {"role": "user", "content": "Hello\n\nContext:\nprivate context"}]
             captured = []
 
             def handle(request):
@@ -96,22 +109,32 @@ class PromptStreamTests(unittest.IsolatedAsyncioTestCase):
             saved = AsyncMock()
             with patch("app.config.SYSTEM_PROMPTS_DIR", system), patch("app.config.CONTEXTS_DIR", contexts), \
                  patch("app.main.config.default_settings", return_value={"model": "model"}), \
-                 patch("app.main.database.get_conversation", new=AsyncMock(side_effect=[None, {"model": "model", "messages": []}])), \
+                 patch("app.main.database.get_conversation", new=AsyncMock(side_effect=[None, {"model": "model", "messages": []}, {"model": "model", "messages": []}])), \
                  patch("app.main.database.create_conversation", new=AsyncMock()), \
-                 patch("app.main.database.get_raw_history", new=AsyncMock(side_effect=[[], history])), \
+                 patch("app.main.database.get_raw_history", new=AsyncMock(side_effect=[[], history, history])), \
                  patch("app.main.database.save_turn", new=saved), \
                  patch("app.main.httpx.AsyncClient", side_effect=lambda **kwargs: real_client(transport=httpx.MockTransport(handle), **kwargs)):
                 first = await chat_stream(ChatRequest(message="Hello"))
                 first_output = "".join([chunk async for chunk in first.body_iterator])
                 second = await chat_stream(ChatRequest(conversation_id="existing", tool_decisions=[{"tool_call_id": "tool-1", "approved": True}]))
                 second_output = "".join([chunk async for chunk in second.body_iterator])
+                (system / "rules.txt").write_text("updated instructions", encoding="utf-8")
+                (contexts / "service.txt").write_text("updated context", encoding="utf-8")
+                third = await chat_stream(ChatRequest(conversation_id="existing", message="Follow up"))
+                third_output = "".join([chunk async for chunk in third.body_iterator])
 
-            self.assertEqual(captured[0]["ask"], "Hello")
-            self.assertEqual(captured[0]["additional_system_prompt"], "System instructions:\nprivate instructions\n\nContext:\nprivate context")
+            self.assertEqual(captured[0]["ask"], "Hello\n\nContext:\nprivate context")
+            self.assertEqual(captured[0]["additional_system_prompt"], "System instructions:\nprivate instructions")
             self.assertEqual(captured[1]["conversation_history"], history)
+            self.assertNotIn("additional_system_prompt", captured[1])
             self.assertEqual(captured[1]["tool_decisions"], [{"tool_call_id": "tool-1", "approved": True}])
+            self.assertEqual(captured[2]["ask"], "Follow up")
+            self.assertEqual(captured[2]["additional_system_prompt"], "System instructions:\nupdated instructions")
+            self.assertEqual(captured[2]["conversation_history"], history)
+            self.assertNotIn("updated context", json.dumps(captured[2]))
             self.assertEqual(saved.await_args_list[0].args[5], history)
-            for output in (first_output, second_output):
+            self.assertEqual(saved.await_args_list[0].args[2], "Hello")
+            for output in (first_output, second_output, third_output):
                 self.assertNotIn("private instructions", output)
                 self.assertNotIn("private context", output)
                 self.assertNotIn("conversation_history", output)
@@ -125,6 +148,36 @@ class PromptStreamTests(unittest.IsolatedAsyncioTestCase):
                 with self.assertRaises(HTTPException) as error:
                     await chat_stream(ChatRequest(message="Hello"))
             self.assertEqual(error.exception.status_code, 500)
+
+    async def test_unreadable_context_only_blocks_new_conversations(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            context_file = root / "not-a-directory"
+            context_file.write_text("content", encoding="utf-8")
+            create = AsyncMock()
+            captured = []
+
+            def handle(request):
+                captured.append(json.loads(request.content))
+                return httpx.Response(200, text='event: ai_answer_end\ndata: {"analysis":"Ready"}\n\n')
+
+            real_client = httpx.AsyncClient
+            with patch("app.config.SYSTEM_PROMPTS_DIR", root / "missing"), \
+                 patch("app.config.CONTEXTS_DIR", context_file), \
+                 patch("app.main.config.default_settings", return_value={"model": "model"}), \
+                 patch("app.main.database.get_conversation", new=AsyncMock(side_effect=[None, {"model": "model", "messages": []}])), \
+                 patch("app.main.database.create_conversation", new=create), \
+                 patch("app.main.database.get_raw_history", new=AsyncMock(return_value=[])), \
+                 patch("app.main.database.save_turn", new=AsyncMock()), \
+                 patch("app.main.httpx.AsyncClient", side_effect=lambda **kwargs: real_client(transport=httpx.MockTransport(handle), **kwargs)):
+                with self.assertRaises(HTTPException) as error:
+                    await chat_stream(ChatRequest(message="Hello"))
+                self.assertEqual(error.exception.status_code, 500)
+                create.assert_not_awaited()
+                response = await chat_stream(ChatRequest(conversation_id="existing", message="Follow up"))
+                _ = [chunk async for chunk in response.body_iterator]
+            self.assertEqual(captured[0]["ask"], "Follow up")
+            self.assertNotIn("additional_system_prompt", captured[0])
 
 
 if __name__ == "__main__":

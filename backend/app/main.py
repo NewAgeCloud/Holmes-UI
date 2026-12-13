@@ -60,30 +60,30 @@ def _data(value: str) -> Any:
         return value
 
 
+def _read_prompt_files(directory: Path) -> list[dict[str, str]]:
+    try:
+        files = sorted(directory.iterdir(), key=lambda path: path.name)
+    except FileNotFoundError:
+        files = []
+    entries = []
+    for path in files:
+        if path.is_file():
+            content = path.read_text(encoding="utf-8").strip()
+            if content:
+                entries.append({"name": path.name, "content": content})
+    return entries
+
+
 def _prompt_files() -> dict[str, list[dict[str, str]]]:
-    result = {}
-    for kind, directory in (("system", config.SYSTEM_PROMPTS_DIR), ("contexts", config.CONTEXTS_DIR)):
-        try:
-            files = sorted(directory.iterdir(), key=lambda path: path.name)
-        except FileNotFoundError:
-            files = []
-        entries = []
-        for path in files:
-            if path.is_file():
-                content = path.read_text(encoding="utf-8").strip()
-                if content:
-                    entries.append({"name": path.name, "content": content})
-        result[kind] = entries
-    return result
+    return {
+        "system": _read_prompt_files(config.SYSTEM_PROMPTS_DIR),
+        "contexts": _read_prompt_files(config.CONTEXTS_DIR),
+    }
 
 
 def _additional_system_prompt() -> str | None:
-    files = _prompt_files()
-    sections = []
-    for kind, label in (("system", "System instructions"), ("contexts", "Context")):
-        if files[kind]:
-            sections.append(f"{label}:\n" + "\n\n".join(entry["content"] for entry in files[kind]))
-    return "\n\n".join(sections) or None
+    entries = _read_prompt_files(config.SYSTEM_PROMPTS_DIR)
+    return "System instructions:\n" + "\n\n".join(entry["content"] for entry in entries) if entries else None
 
 
 def _without_history(value: Any) -> Any:
@@ -241,13 +241,21 @@ async def chat_stream(request: ChatRequest) -> StreamingResponse:
         raise HTTPException(status_code=404, detail="Conversation not found")
     settings = config.default_settings()
     model = (request.model or (existing or {}).get("model") or settings["model"]).strip()
+    initial_context = ""
     if existing is None and request.message:
+        try:
+            initial_context = "\n\n".join(entry["content"] for entry in _read_prompt_files(config.CONTEXTS_DIR))
+        except (OSError, UnicodeError):
+            LOGGER.exception("Could not read Holmes context files")
+            raise HTTPException(status_code=500, detail="Could not read Holmes context files")
         await database.create_conversation(conversation_id, request.message, model)
     history = await database.get_raw_history(conversation_id)
     ask = "" if request.tool_decisions else request.message or next(
         (message["content"] for message in reversed((existing or {}).get("messages", [])) if message["role"] == "user"),
         "Continue",
     )
+    if initial_context:
+        ask = f"{ask}\n\nContext:\n{initial_context}"
     assistant_parts: list[str] = []
     tool_calls: list[dict[str, Any]] = []
     completed_history = history
@@ -323,7 +331,7 @@ async def chat_stream(request: ChatRequest) -> StreamingResponse:
                         "ask": ask,
                         "model": model,
                         "conversation_history": history,
-                        **({"additional_system_prompt": additional_system_prompt} if additional_system_prompt else {}),
+                        **({"additional_system_prompt": additional_system_prompt} if additional_system_prompt and not (request.tool_decisions and history) else {}),
                         "stream": True,
                         "enable_tool_approval": True,
                         **({"tool_decisions": [decision.model_dump(exclude_none=True) for decision in request.tool_decisions]} if request.tool_decisions else {}),

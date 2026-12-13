@@ -84,7 +84,6 @@
   "approvalDenied": "تم الرفض بواسطة المستخدم.",
   "workspacePreferences": "تفضيلات مساحة العمل",
   "modelIntegrations": "النماذج والتكاملات واتصالات هذه النسخة.",
-  "localConfig": "إعدادات محلية",
   "connectedGitHub": "تم توصيل GitHub Copilot.",
   "githubDenied": "تم رفض تفويض GitHub.",
   "codeExpired": "انتهت صلاحية الرمز. أعد بدء الاتصال.",

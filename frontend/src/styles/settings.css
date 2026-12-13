@@ -1,7 +1,5 @@
 ﻿.settings-heading h1 { margin: 9px 0 3px; color: #edf2ef; font-size: 24px; font-weight: 700; }
 .settings-heading p { margin: 0; color: #8d9b9e; font-size: 11px; }
-.settings-stamp { display: flex; align-items: center; gap: 7px; padding: 7px 9px; border: 1px solid #344449; border-radius: 4px; color: #96b6a4; }
-.settings-stamp span { color: #81918d; font-family: 'DM Mono', monospace; font-size: 7px; line-height: 1.5; letter-spacing: .7px; }
 .settings-notice { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -7px 0 15px; padding: 9px 11px; border: 1px solid #42634f; border-radius: 4px; color: #b9e4ca; background: #1b2c23; font-size: 10px; }
 .settings-notice.failed { border-color: #714744; color: #f1b1a3; background: #30211f; }
 .settings-notice button { display: grid; place-items: center; padding: 2px; border: 0; color: inherit; background: transparent; cursor: pointer; }

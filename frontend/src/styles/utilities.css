@@ -59,7 +59,6 @@ html[dir='rtl'] .sidebar-toggle svg { transform: scaleX(-1); }
   .markdown-body { font-size: 11px; }
   .settings-scroll { padding: 20px 13px; }
   .settings-heading h1 { font-size: 21px; }
-  .settings-stamp { display: none; }
   .settings-section { padding: 13px; }
   .settings-actions { align-items: stretch; flex-direction: column; }
   .settings-actions .primary-button { width: 100%; }

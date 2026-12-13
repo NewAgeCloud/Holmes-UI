@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Activity, Bot, Check, Copy, ExternalLink, Github, LoaderCircle, LogOut, Settings2, X } from 'lucide-react'
+import { Activity, Bot, Check, Copy, ExternalLink, Github, LoaderCircle, LogOut, X } from 'lucide-react'
 import { apiFetch } from '../api'
 import { useTranslation } from '../i18n'
 import type { AppSettings } from '../types'
@@ -58,7 +58,7 @@ export function SettingsPage({ settings, updateSettings, copilotConnected, refre
   async function copyCode() { if (!device) return; await navigator.clipboard.writeText(device.user_code); setCopied(true); window.setTimeout(() => setCopied(false), 1800) }
 
   return <section className="settings-scroll">
-    <div className="settings-heading"><div><div className="eyebrow"><span className="eyebrow-line" />{t('workspacePreferences')}</div><h1>{t('configuration')}</h1><p>{t('modelIntegrations')}</p></div><div className="settings-stamp"><Settings2 size={17} /><span>{t('localConfig')}</span></div></div>
+    <div className="settings-heading"><div><div className="eyebrow"><span className="eyebrow-line" />{t('workspacePreferences')}</div><h1>{t('configuration')}</h1><p>{t('modelIntegrations')}</p></div></div>
     {(notice || failure) && <div className={`settings-notice ${failure ? 'failed' : ''}`}><span>{failure || notice}</span><button onClick={() => { setNotice(''); setFailure('') }} aria-label={t('close')}><X size={14} /></button></div>}
     <div className="settings-grid">
       <section className="settings-section copilot-section"><div className="section-title"><span className="section-icon github"><Github size={17} /></span><div><h2>GitHub Copilot</h2><p>{t('copilotOAuth')}</p></div><span className={`connection-badge ${copilot.connected ? 'connected' : ''}`}><i />{copilot.connected ? t('connectedStatus') : t('disconnectedStatus')}</span></div><div className="section-rule" />{copilot.connected ? <div className="connected-panel"><div className="connected-check"><Check size={18} /></div><div><b>{t('copilotReady')}</b></div></div> : <div className="oauth-panel"><p>{t('oauthDescription')}</p>{device ? <div className="device-code-panel"><span className="device-label">{t('connectCode')}</span><div className="device-code-row"><strong>{device.user_code}</strong><button className="copy-button" onClick={() => void copyCode()} title={t('copyCode')}>{copied ? <Check size={15} /> : <Copy size={15} />}{copied ? t('copied') : t('copy')}</button></div><a href={device.verification_uri} target="_blank" rel="noreferrer" className="github-link">{t('openDevice')} <ExternalLink size={13} /></a><div className="polling-note"><LoaderCircle size={14} className="spin" />{t('waitingAuth')}</div></div> : <button className="primary-button" onClick={() => void connectCopilot()} disabled={busy}><Github size={16} />{busy ? t('connecting') : t('connectCopilot')}</button>}</div>}{(copilot.connected || copilotConnected) && <button className="secondary-button copilot-disconnect" onClick={() => void disconnectCopilot()} disabled={busy}><LogOut size={14} />{t('disconnectCopilot')}</button>}</section>

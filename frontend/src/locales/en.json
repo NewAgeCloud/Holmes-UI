@@ -84,7 +84,6 @@
   "approvalDenied": "Denied by user.",
   "workspacePreferences": "WORKSPACE PREFERENCES",
   "modelIntegrations": "Models, integrations, and connections for this instance.",
-  "localConfig": "LOCAL CONFIG",
   "connectedGitHub": "GitHub Copilot is connected.",
   "githubDenied": "GitHub authorization denied.",
   "codeExpired": "The code expired. Start the connection again.",

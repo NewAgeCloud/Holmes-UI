@@ -1,4 +1,4 @@
-import { FilePlus2, MessageSquareText, Pencil, Search, Settings2, Trash2 } from 'lucide-react'
+import { Bell, FilePlus2, MessageSquareText, Pencil, Search, Settings2, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from '../i18n'
 import type { Conversation, Health } from '../types'
@@ -23,6 +23,7 @@ type SidebarProps = {
   conversations: Conversation[]
   selectedId: string | null
   onSettings: boolean
+  onAlerts: boolean
   search: string
   setSearch: (value: string) => void
   health: Health | null
@@ -33,7 +34,7 @@ type SidebarProps = {
 }
 
 export function Sidebar(props: SidebarProps) {
-  const { mobileMenu, setMobileMenu, conversations, selectedId, onSettings, search, setSearch, health, onNew, onSelect, onRename, onRemove } = props
+  const { mobileMenu, setMobileMenu, conversations, selectedId, onSettings, onAlerts, search, setSearch, health, onNew, onSelect, onRename, onRemove } = props
   const { t, language } = useTranslation()
   return <>
     {mobileMenu && <button className="mobile-scrim" aria-label={t('closeMenu')} onClick={() => setMobileMenu(false)} />}
@@ -42,10 +43,11 @@ export function Sidebar(props: SidebarProps) {
         <img src="./brand/holmes-logo.svg" alt={t('brand')} />
       </Link>
       <button className="new-investigation" onClick={onNew}><FilePlus2 size={16} /><span>{t('newInvestigation')}</span><kbd>⌘ K</kbd></button>
+      <Link to="/alerts" onClick={() => setMobileMenu(false)} className={`alerts-nav ${onAlerts ? 'active' : ''}`}><Bell size={16} />{t('alertsTitle')}</Link>
       <label className="search-box"><Search size={15} /><input placeholder={t('search')} value={search} onChange={(event) => setSearch(event.target.value)} /><kbd>/</kbd></label>
       <div className="history-heading"><span>{t('history')}</span><span>{conversations.length.toString().padStart(2, '0')}</span></div>
       <div className="conversation-list">
-        {conversations.map((conversation) => <div key={conversation.id} className={`conversation-row ${selectedId === conversation.id && !onSettings ? 'selected' : ''}`}>
+        {conversations.map((conversation) => <div key={conversation.id} className={`conversation-row ${selectedId === conversation.id && !onSettings && !onAlerts ? 'selected' : ''}`}>
           <button className="conversation-open" onClick={() => onSelect(conversation.id)}>
             <MessageSquareText size={15} /><span className="conversation-title">{conversation.title}</span><small>{timeAgo(conversation.updated_at, language, t('justNow'), t('minutesAgo'), t('hoursAgo'))}</small>
           </button>

@@ -16,6 +16,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
 from . import config
+from .alerts import router as alerts_router
 from .copilot import model_context_limit, router as copilot_router
 from .database import database
 from .models import ChatRequest, RenameRequest, SettingsRequest
@@ -48,6 +49,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="HolmesGPT Web UI", version="1.0.0", lifespan=lifespan)
+app.include_router(alerts_router)
 app.include_router(copilot_router)
 
 

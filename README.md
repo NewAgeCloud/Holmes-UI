@@ -2,9 +2,9 @@
 
 > **Restrictive proprietary license.** Use of the unmodified software is currently free within the scope permitted by the license, but the source code, its components, and derivative versions may not be extracted, modified, reused, or redistributed. See [LICENSE](LICENSE) for the complete terms. Future versions or commercial offerings may be subject to separate terms or fees.
 
-A single-user web application for investigating systems with HolmesGPT. It includes a streaming chat with approve/reject prompts when HolmesGPT requests tool authorization, SQLite conversation history, GitHub Copilot model synchronization, and rendering of observability results and Grafana panels returned by HolmesGPT.
+A single-user web application for investigating systems with HolmesGPT. It includes a streaming chat with approve/reject prompts when HolmesGPT requests tool authorization, SQLite conversation history, GitHub Copilot model synchronization, Grafana alert monitoring across organizations, and rendering of observability results and Grafana panels returned by HolmesGPT.
 
-The application has no built-in login. Keep it on a trusted local network or put it behind an authenticated reverse proxy before exposing it to other users. HolmesGPT, SQLite, and the UI backend bind to `127.0.0.1` by default. Grafana and its MCP server are configured and operated independently.
+The application has no built-in login or per-organization access control. Anyone who can access it can see all configured organizations and their alerts. Keep it on a trusted local network or put it behind an authenticated reverse proxy before exposing it to other users. HolmesGPT, SQLite, and the UI backend bind to `127.0.0.1` by default. Grafana and its MCP server are configured and operated independently.
 
 The chat displays an approximate context size based on the saved HolmesGPT history (one token per four UTF-8 bytes of serialized data). Before the first message, it displays zero saved tokens and the selected model's input limit when available. When the raw history is unavailable, the estimate uses saved messages and tool results and is marked as partial. This is not a tokenizer count and excludes any instructions or context added internally by HolmesGPT, so the consumed percentage is only a rough estimate. A percentage is shown only when the Copilot model catalog supplies an input limit. The Copilot quota indicator shows premium requests when GitHub supplies a finite quota; other subscription types, including AI credits when not exposed by that endpoint, are shown as unavailable. Both indicators refresh after a response, and the Copilot quota is also refreshed periodically.
 
@@ -64,7 +64,29 @@ The `Production release` GitHub Actions workflow runs `make release` and uploads
 
 Open the URL printed by the launcher, for example `http://127.0.0.1:3000`. Press `Ctrl+C` in the launcher terminal to stop the managed processes. Logs, PID files, and the active UI port are stored under `~/.holmes-ui/`.
 
-The launcher starts HolmesGPT on `127.0.0.1:5050` and FastAPI on the dynamically selected UI port. Grafana and MCP services must already be configured for HolmesGPT independently. To use a HolmesGPT checkout outside `~/holmesgpt`, set `HOLMES_REPO_DIR` before running `make start`. If Holmes is managed externally, set `HOLMES_SERVER_COMMAND` instead.
+The launcher starts HolmesGPT on `127.0.0.1:5050` and FastAPI on the dynamically selected UI port. Grafana and MCP services must already be configured for HolmesGPT independently. Alert listing additionally requires the backend configuration below. To use a HolmesGPT checkout outside `~/holmesgpt`, set `HOLMES_REPO_DIR` before running `make start`. If Holmes is managed externally, set `HOLMES_SERVER_COMMAND` instead.
+
+## Grafana alerts
+
+The Alerts page lists active Grafana-managed Alertmanager alerts by organization, including suppressed alerts. It refreshes every 60 seconds while open; the backend caches responses for 30 seconds, and the refresh button bypasses the cache. An organization failure is shown separately from an empty alert list. Analyze starts a new HolmesGPT conversation containing the selected alert's organization, labels, annotations, status, fingerprint, and start time. Alert data is saved in conversation history and sent to the configured model and HolmesGPT; do not put secrets in alert labels or annotations.
+
+The UI backend must have network access to each Grafana instance. For each organization, create a Grafana service account token scoped to that organization with read access to its Grafana-managed Alertmanager alerts. Verify permissions and availability of `GET /api/alertmanager/grafana/api/v2/alerts` for your Grafana deployment. External Alertmanager instances and other Grafana alert sources are not queried by this integration. HolmesGPT still needs its own MCP/API access to investigate the relevant organization; the UI's Grafana token is never forwarded to HolmesGPT.
+
+Create `~/.holmes-ui/grafana.json` on the host running the backend, or set `HOLMES_UI_GRAFANA_CONFIG` to another path. The file is optional; when absent at the default path, no organizations are configured. An explicitly configured missing or invalid file is reported as an error. For example:
+
+```json
+{
+	"organizations": [
+		{ "id": "team-a", "grafana_url": "https://grafana.example.com", "token_env": "GRAFANA_TEAM_A_TOKEN" },
+		{ "id": "team-b", "grafana_url": "https://grafana.example.com", "token_env": "GRAFANA_TEAM_B_TOKEN" },
+		{ "id": "team-c", "grafana_url": "https://grafana-other.example.com", "token_env": "GRAFANA_TEAM_C_TOKEN" }
+	]
+}
+```
+
+Set each named environment variable to that organization's token in the backend process environment before starting the application. An `id` must be unique; URLs may include a Grafana subpath, but not credentials, a query, or a fragment. HTTPS is strongly recommended; HTTP is supported for trusted local deployments. Redirects are not followed. Configuration changes are read on the next request and token changes require updating the process environment, typically by restarting the service.
+
+Keep the configuration file and secrets out of Git. Inject tokens with your service manager or secret manager, restrict access to environment files and the backend process, and do not enter tokens in the browser or chat. In the systemd deployment below, the existing `/etc/holmes-ui.env` can provide `HOLMES_UI_GRAFANA_CONFIG` and the token variables; protect it as described below. Environment variables can be visible to privileged users and process inspectors, so apply your platform's secret-handling policy.
 
 To publish the UI through a reverse proxy, set a fixed `HOLMES_UI_PORT`, proxy requests to that port, and preserve the incoming path prefix. Do not expose the internal Holmes or UI services directly.
 
@@ -103,7 +125,7 @@ HOLMES_PORT=5050
 HOLMES_UI_PORT=3000
 ```
 
-Configure Grafana and its MCP server in the external HolmesGPT deployment. The UI only renders panel URLs and results returned by HolmesGPT.
+Configure Grafana and its MCP server in the external HolmesGPT deployment. For the Alerts page, also configure the UI backend as described in Grafana alerts above.
 
 Restrict the environment file to root and the service group, and make the deployed files readable by the service account:
 

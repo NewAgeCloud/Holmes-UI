@@ -9,6 +9,8 @@ import { ChatView } from './components/ChatView'
 import type { ToolDecision } from './components/ChatView'
 import { SettingsPage } from './components/SettingsPage'
 import { PromptsPage } from './components/PromptsPage'
+import { AlertsPage } from './components/AlertsPage'
+import type { GrafanaAlert } from './components/AlertsPage'
 
 type StreamFrame = { event: string; data: unknown }
 
@@ -95,6 +97,7 @@ function App() {
   const navigate = useNavigate()
   const onPrompts = location.pathname === '/prompts' && (settings?.show_prompts ?? true)
   const onSettings = location.pathname === '/settings' || location.pathname === '/prompts'
+  const onAlerts = location.pathname === '/alerts'
   const activeModel = selectedId
     ? conversations.find((conversation) => conversation.id === selectedId)?.model ?? chatModel
     : chatModel || settings?.model || ''
@@ -235,14 +238,14 @@ function App() {
     }
   }
 
-  async function sendMessage(value = draft, toolDecisions?: ToolDecision[], resumeAssistantId?: string) {
+  async function sendMessage(value = draft, toolDecisions?: ToolDecision[], resumeAssistantId?: string, newConversation = false) {
     const text = value.trim()
     if ((!text && !toolDecisions?.length) || streaming) return
     if (toolDecisions?.length && !selectedId) {
       setError('Cette approbation ne peut pas être reprise sans conversation active.')
       return
     }
-    const model = activeModel
+    const model = newConversation ? settings?.model ?? chatModel : activeModel
     setDraft('')
     setError('')
     const assistantId = resumeAssistantId ?? crypto.randomUUID()
@@ -269,7 +272,7 @@ function App() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
         body: JSON.stringify({
-          conversation_id: selectedId,
+          conversation_id: newConversation ? null : selectedId,
           message: text || undefined,
           model,
           tool_decisions: toolDecisions,
@@ -408,6 +411,28 @@ function App() {
     setStreaming(false)
   }
 
+  function analyzeAlert(organization: string, alert: GrafanaAlert) {
+    const escapeMarkdown = (value: string) => value.replace(/[\\`*_[\]<>]/g, '\\$&').replace(/\r?\n/g, '\n  ')
+    const alertName = alert.labels.alertname || t('alertUnnamed')
+    const fields = [
+      `- ${t('alertNameLabel')} : ${escapeMarkdown(alertName)}`,
+      `- ${t('alertOrganizationLabel')} : ${escapeMarkdown(organization)}`,
+      `- ${t('alertStateLabel')} : ${escapeMarkdown(alert.status.state)}`,
+      ...(alert.startsAt ? [`- ${t('alertStartLabel')} : ${escapeMarkdown(alert.startsAt)}`] : []),
+      ...(alert.fingerprint ? [`- ${t('alertFingerprintLabel')} : ${escapeMarkdown(alert.fingerprint)}`] : []),
+    ]
+    const sections = [
+      [t('alertLabelsLabel'), Object.entries(alert.labels).filter(([key]) => key !== 'alertname')],
+      [t('alertAnnotationsLabel'), Object.entries(alert.annotations)],
+    ] as const
+    const details = sections.flatMap(([title, entries]) => entries.length
+      ? [`${title} :\n${entries.map(([key, value]) => `- ${escapeMarkdown(key)} : ${escapeMarkdown(value)}`).join('\n')}`]
+      : [])
+    const prompt = [t('alertAnalysisPrompt'), fields.join('\n'), ...details].join('\n\n')
+    newInvestigation()
+    void sendMessage(prompt, undefined, undefined, true)
+  }
+
   return <div className={`app-shell ${collapsed ? 'sidebar-collapsed' : ''}`}>
     <Sidebar
       mobileMenu={mobileMenu}
@@ -418,6 +443,7 @@ function App() {
       setSearch={setSearch}
       health={health}
       onSettings={onSettings}
+      onAlerts={onAlerts}
       onNew={newInvestigation}
       onSelect={(id) => void selectConversation(id)}
       onRename={(conversation) => void renameConversation(conversation)}
@@ -425,7 +451,7 @@ function App() {
     />
     <main className="main-area">
       <header className="topbar">
-        <div className="crumb"><button className="sidebar-toggle" onClick={toggleSidebar} title={collapsed ? t('showMenu') : t('hideMenu')} aria-label={collapsed ? t('showMenu') : t('hideMenu')}>{collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}</button><b>{onSettings ? t('configuration').toUpperCase() : t('investigation').toUpperCase()}</b></div>
+        <div className="crumb"><button className="sidebar-toggle" onClick={toggleSidebar} title={collapsed ? t('showMenu') : t('hideMenu')} aria-label={collapsed ? t('showMenu') : t('hideMenu')}>{collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}</button><b>{onAlerts ? t('alertsTitle').toUpperCase() : onSettings ? t('configuration').toUpperCase() : t('investigation').toUpperCase()}</b></div>
         <div className="topbar-right"><label className="language-picker" title={t('language')}><span className="sr-only">{t('language')}</span><select value={language} onChange={(event) => setLanguage(event.target.value as 'fr' | 'en' | 'ar')} aria-label={t('language')}><option value="fr">Français</option><option value="en">English</option><option value="ar">العربية</option></select></label><div className={`topbar-quota ${quotaUsedPercent !== null && quotaUsedPercent > 80 ? 'quota-warning' : ''}`} title="Quota de requêtes premium fourni par GitHub Copilot"><span>{t('copilotQuota')}</span><strong>{quota && quotaUsedPercent !== null ? `${Math.max(0, quota.total - quota.remaining).toLocaleString(language)} / ${quota.total.toLocaleString(language)} · ${t('consumed', { count: quotaUsedPercent.toLocaleString(language, { maximumFractionDigits: 1 }) })}` : t('unavailable')}</strong></div><button className="mobile-menu" onClick={() => setMobileMenu(true)} aria-label={t('openMenu')}><Menu size={17} /></button><span className={`system-pill ${health?.holmes.status === 'up' ? 'ready' : 'waiting'}`}><i />{health?.holmes.status === 'up' ? t('systemReady') : t('reconnecting')}</span><button className="help-button" title={t('systemStatus')}><CircleHelp size={17} /></button></div>
       </header>
       {onSettings
@@ -438,7 +464,8 @@ function App() {
             ? <PromptsPage enabled={settings?.show_prompts ?? true} />
             : <SettingsPage settings={settings} updateSettings={setSettings} copilotConnected={health?.copilot ?? false} refreshHealth={refreshHealth} />}
         </>
-        : <ChatView messages={messages} draft={draft} setDraft={setDraft} sendMessage={sendMessage} streaming={streaming} stopStream={stopStream} error={error} bottomRef={bottomRef} model={activeModel} models={settings?.models ?? []} canChooseModel={!selectedId && messages.length === 0} onModelChange={setChatModel} context={context} />}
+        : onAlerts ? <AlertsPage onAnalyze={analyzeAlert} streaming={streaming} />
+          : <ChatView messages={messages} draft={draft} setDraft={setDraft} sendMessage={sendMessage} streaming={streaming} stopStream={stopStream} error={error} bottomRef={bottomRef} model={activeModel} models={settings?.models ?? []} canChooseModel={!selectedId && messages.length === 0} onModelChange={setChatModel} context={context} />}
     </main>
   </div>
 }

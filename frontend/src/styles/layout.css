@@ -57,9 +57,9 @@ kbd { font-family: 'DM Mono', monospace; font-size: 10px; }
 .prompts-tabs button span { color: var(--faint); font-family: 'DM Mono', monospace; font-size: 9px; }
 .prompt-files { display: grid; gap: 0; }
 .prompt-file { min-width: 0; padding: 20px 0; border-bottom: 1px solid var(--line-soft); }
-.prompt-file h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; color: var(--mint); font-size: 11px; overflow-wrap: anywhere; }
-.prompt-file h2 svg { flex: 0 0 auto; }
-.prompt-file pre { margin: 0; color: #c4cecd; font-family: 'DM Mono', monospace; font-size: 11px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.prompt-file > h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; color: var(--mint); font-size: 11px; overflow-wrap: anywhere; }
+.prompt-file > h2 svg { flex: 0 0 auto; }
+.prompt-file .markdown-body { overflow-x: auto; }
 .alerts-page { flex: 1; min-height: 0; overflow-y: auto; width: 100%; padding: 26px 30px; }
 .alerts-heading, .alerts-organization-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .alerts-heading h1 { margin: 0 0 5px; font-size: 22px; color: #edf2ef; }

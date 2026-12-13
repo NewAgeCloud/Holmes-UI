@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { FileText, RefreshCw } from 'lucide-react'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 import { apiFetch } from '../api'
 import { useTranslation } from '../i18n'
 
@@ -35,7 +37,7 @@ export function PromptsPage({ enabled }: { enabled: boolean }) {
       <button role="tab" aria-selected={kind === 'system'} className={kind === 'system' ? 'active' : ''} onClick={() => setKind('system')}>{t('systemPrompts')} <span>{files?.system.length ?? 0}</span></button>
       <button role="tab" aria-selected={kind === 'contexts'} className={kind === 'contexts' ? 'active' : ''} onClick={() => setKind('contexts')}>{t('contexts')} <span>{files?.contexts.length ?? 0}</span></button>
     </div>
-    {error ? <div className="settings-notice failed" role="alert">{error}</div> : loading && !files ? <div className="mcp-empty">{t('loading')}</div> : entries.length ? <div className="prompt-files">{entries.map((file) => <article className="prompt-file" key={file.name}><h2><FileText size={15} /><span>{file.name}</span></h2><pre>{file.content}</pre></article>)}</div> : <div className="mcp-empty">{t('noFiles', { kind: kind === 'system' ? t('systemPromptKind') : t('contextKind') })}</div>}
+    {error ? <div className="settings-notice failed" role="alert">{error}</div> : loading && !files ? <div className="mcp-empty">{t('loading')}</div> : entries.length ? <div className="prompt-files">{entries.map((file) => <article className="prompt-file" key={file.name}><h2><FileText size={15} /><span>{file.name}</span></h2><div className="markdown-body"><ReactMarkdown remarkPlugins={[remarkGfm]}>{file.content}</ReactMarkdown></div></article>)}</div> : <div className="mcp-empty">{t('noFiles', { kind: kind === 'system' ? t('systemPromptKind') : t('contextKind') })}</div>}
     </>}
   </section>
 }

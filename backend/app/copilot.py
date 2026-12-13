@@ -23,6 +23,7 @@ COPILOT_USER_URL = "https://api.github.com/copilot_internal/user"
 COPILOT_TOKEN_URL = "https://api.github.com/copilot_internal/v2/token"
 COPILOT_MODELS_URL = "https://api.githubcopilot.com/models"
 _devices: dict[str, dict[str, Any]] = {}
+_auth_generation = 0
 
 
 class PollRequest(BaseModel):
@@ -210,6 +211,7 @@ def _write_litellm_tokens(oauth_token: str, api_key: dict[str, Any]) -> None:
 
 @router.post("/device-code")
 async def request_device_code() -> dict[str, Any]:
+    generation = _auth_generation
     async with httpx.AsyncClient(timeout=15) as client:
         response = await client.post(
             DEVICE_URL,
@@ -218,6 +220,8 @@ async def request_device_code() -> dict[str, Any]:
         )
     if response.is_error:
         raise HTTPException(status_code=502, detail="GitHub device authorization is unavailable")
+    if generation != _auth_generation:
+        raise HTTPException(status_code=409, detail="GitHub authorization was cancelled")
     payload = response.json()
     device_code = payload.get("device_code")
     if not device_code:
@@ -265,6 +269,8 @@ async def poll_device_code(request: PollRequest) -> dict[str, Any]:
 
     oauth_token = str(payload["access_token"])
     copilot_api_key = await _fetch_copilot_api_key(oauth_token)
+    if _devices.get(request.device_code) is not device:
+        return {"status": "expired"}
     _write_litellm_tokens(oauth_token, copilot_api_key)
     _devices.pop(request.device_code, None)
     from .model_sync import sync_copilot_models
@@ -273,8 +279,25 @@ async def poll_device_code(request: PollRequest) -> dict[str, Any]:
     return {"status": "connected", "model_sync": model_sync}
 
 
+@router.delete("/session")
+async def disconnect_copilot() -> dict[str, bool]:
+    global _auth_generation
+    _auth_generation += 1
+    _devices.clear()
+    failed = False
+    for name in ("access-token", "oauth-token", "api-key.json", "expires-at"):
+        try:
+            (LITELLM_HOME / name).unlink(missing_ok=True)
+        except OSError:
+            failed = True
+    if failed:
+        raise HTTPException(status_code=500, detail="Could not remove all local Copilot credentials")
+    return {"connected": False}
+
+
 @router.get("/status")
 async def copilot_status() -> dict[str, Any]:
+    generation = _auth_generation
     access_token = LITELLM_HOME / "access-token"
     oauth_token_path = LITELLM_HOME / "oauth-token"
     api_key_path = LITELLM_HOME / "api-key.json"
@@ -300,6 +323,8 @@ async def copilot_status() -> dict[str, Any]:
             ):
                 return {"connected": True}
         api_key = await _fetch_copilot_api_key(oauth_token)
+        if generation != _auth_generation:
+            return {"connected": False}
         _write_litellm_tokens(oauth_token, api_key)
         return {"connected": True}
     except HTTPException as error:

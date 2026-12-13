@@ -92,6 +92,7 @@ function App() {
   const [mobileMenu, setMobileMenu] = useState(false)
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sidebar-collapsed') === '1')
   const controller = useRef<AbortController | null>(null)
+  const quotaRequest = useRef(0)
   const bottomRef = useRef<HTMLDivElement>(null)
   const location = useLocation()
   const navigate = useNavigate()
@@ -129,11 +130,12 @@ function App() {
   }
 
   async function refreshQuota() {
+    const request = ++quotaRequest.current
     try {
       const result = await apiFetch<{ quota: CopilotQuota | null }>('auth/copilot/quota')
-      setQuota(result.quota)
+      if (request === quotaRequest.current) setQuota(result.quota)
     } catch {
-      setQuota(null)
+      if (request === quotaRequest.current) setQuota(null)
     }
   }
 
@@ -462,7 +464,7 @@ function App() {
           </nav>
           {onPrompts
             ? <PromptsPage enabled={settings?.show_prompts ?? true} />
-            : <SettingsPage settings={settings} updateSettings={setSettings} copilotConnected={health?.copilot ?? false} refreshHealth={refreshHealth} />}
+            : <SettingsPage settings={settings} updateSettings={setSettings} copilotConnected={health?.copilot ?? false} refreshHealth={refreshHealth} onCopilotDisconnect={() => { quotaRequest.current += 1; setQuota(null) }} />}
         </>
         : onAlerts ? <AlertsPage onAnalyze={analyzeAlert} streaming={streaming} />
           : <ChatView messages={messages} draft={draft} setDraft={setDraft} sendMessage={sendMessage} streaming={streaming} stopStream={stopStream} error={error} bottomRef={bottomRef} model={activeModel} models={settings?.models ?? []} canChooseModel={!selectedId && messages.length === 0} onModelChange={setChatModel} context={context} />}

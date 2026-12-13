@@ -35,6 +35,7 @@
 .connected-panel { display: flex; align-items: center; gap: 10px; min-height: 65px; padding: 10px; border: 1px solid #304a3b; border-radius: 4px; background: #19271f; }
 .connected-check { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; color: var(--mint); background: #254333; }
 .connected-panel b, .connected-panel span { display: block; }.connected-panel b { color: #d3e7d8; font-size: 10px; }.connected-panel span { margin-top: 4px; color: #8ca098; font-size: 9px; line-height: 1.4; }
+.copilot-disconnect { margin-top: 12px; }
 .field-label { display: flex; align-items: center; gap: 7px; margin: 1px 0 7px; color: #879699; font-family: 'DM Mono', monospace; font-size: 8px; letter-spacing: .65px; }
 .field-label span { color: #637175; font-size: 7px; }
 .model-input-wrap, .url-field { display: flex; align-items: center; gap: 8px; height: 35px; padding: 0 9px; border: 1px solid #354448; border-radius: 4px; color: #7c9190; background: #11191c; }

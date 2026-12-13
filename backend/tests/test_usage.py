@@ -1,11 +1,16 @@
+import asyncio
 import json
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
+import httpx
 from fastapi import HTTPException
 
+from app import copilot
 from app.copilot import _model_context_limit, _quota_from_user, copilot_context_limit, copilot_quota
-from app.main import conversation_context
+from app.main import app, conversation_context
 
 
 class UsageTests(unittest.TestCase):
@@ -27,6 +32,95 @@ class UsageTests(unittest.TestCase):
 
 
 class UsageEndpointTests(unittest.IsolatedAsyncioTestCase):
+    async def test_disconnect_http_endpoint(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "access-token").write_text("private", encoding="utf-8")
+            with patch("app.copilot.LITELLM_HOME", root):
+                async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+                    response = await client.delete("/api/auth/copilot/session")
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(response.json(), {"connected": False})
+                    self.assertEqual((await client.get("/api/auth/copilot/status")).json(), {"connected": False})
+            self.assertEqual(list(root.iterdir()), [])
+
+    async def test_disconnect_removes_only_copilot_credentials(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for name in ("access-token", "oauth-token", "api-key.json", "expires-at", "other-file"):
+                (root / name).write_text("private", encoding="utf-8")
+            with patch("app.copilot.LITELLM_HOME", root), patch.dict(copilot._devices, {"pending": {}}, clear=True):
+                self.assertEqual(await copilot.disconnect_copilot(), {"connected": False})
+                self.assertEqual(await copilot.copilot_status(), {"connected": False})
+                self.assertEqual(await copilot.disconnect_copilot(), {"connected": False})
+                self.assertEqual(copilot._devices, {})
+            self.assertEqual([path.name for path in root.iterdir()], ["other-file"])
+
+    async def test_disconnect_cancels_inflight_status_refresh(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "oauth-token").write_text("private", encoding="utf-8")
+            started, release = asyncio.Event(), asyncio.Event()
+
+            async def fetch(_token):
+                started.set()
+                await release.wait()
+                return {"token": "temporary", "expires_at": 9999999999}
+
+            with patch("app.copilot.LITELLM_HOME", root), patch("app.copilot._fetch_copilot_api_key", side_effect=fetch):
+                task = asyncio.create_task(copilot.copilot_status())
+                await started.wait()
+                await copilot.disconnect_copilot()
+                release.set()
+                self.assertEqual(await task, {"connected": False})
+            self.assertEqual(list(root.iterdir()), [])
+
+    async def test_disconnect_cancels_inflight_device_poll(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            started, release = asyncio.Event(), asyncio.Event()
+
+            async def fetch(_token):
+                started.set()
+                await release.wait()
+                return {"token": "temporary", "expires_at": 9999999999}
+
+            real_client = httpx.AsyncClient
+            transport = httpx.MockTransport(lambda _request: httpx.Response(200, json={"access_token": "private"}))
+            with patch("app.copilot.LITELLM_HOME", root), \
+                 patch.dict(copilot._devices, {"device": {"expires_at": float("inf"), "interval": 5}}, clear=True), \
+                 patch("app.copilot._fetch_copilot_api_key", side_effect=fetch), \
+                 patch("app.copilot.httpx.AsyncClient", side_effect=lambda **kwargs: real_client(transport=transport, **kwargs)):
+                task = asyncio.create_task(copilot.poll_device_code(copilot.PollRequest(device_code="device")))
+                await started.wait()
+                await copilot.disconnect_copilot()
+                release.set()
+                self.assertEqual(await task, {"status": "expired"})
+            self.assertEqual(list(root.iterdir()), [])
+
+    async def test_disconnect_cancels_inflight_device_request(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            started, release = asyncio.Event(), asyncio.Event()
+
+            async def handle(_request):
+                started.set()
+                await release.wait()
+                return httpx.Response(200, json={"device_code": "device"})
+
+            real_client = httpx.AsyncClient
+            transport = httpx.MockTransport(handle)
+            with patch("app.copilot.LITELLM_HOME", root), patch.dict(copilot._devices, {}, clear=True), \
+                 patch("app.copilot.httpx.AsyncClient", side_effect=lambda **kwargs: real_client(transport=transport, **kwargs)):
+                task = asyncio.create_task(copilot.request_device_code())
+                await started.wait()
+                await copilot.disconnect_copilot()
+                release.set()
+                with self.assertRaises(HTTPException) as error:
+                    await task
+                self.assertEqual(error.exception.status_code, 409)
+                self.assertEqual(copilot._devices, {})
+
     async def test_selected_model_context_limit(self):
         with patch("app.copilot.model_context_limit", new=AsyncMock(side_effect=[64000, 128000, None])) as lookup:
             self.assertEqual(await copilot_context_limit("github_copilot/first"), {"limit": 64000})

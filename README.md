@@ -8,6 +8,8 @@ The application has no built-in login or per-organization access control. Anyone
 
 The chat displays an approximate context size based on the saved HolmesGPT history (one token per four UTF-8 bytes of serialized data). Before the first message, it displays zero saved tokens and the selected model's input limit when available. When the raw history is unavailable, the estimate uses saved messages and tool results and is marked as partial. This is not a tokenizer count and excludes any instructions or context added internally by HolmesGPT, so the consumed percentage is only a rough estimate. A percentage is shown only when the Copilot model catalog supplies an input limit. The Copilot quota indicator shows premium requests when GitHub supplies a finite quota; other subscription types, including AI credits when not exposed by that endpoint, are shown as unavailable. Both indicators refresh after a response, and the Copilot quota is also refreshed periodically.
 
+In Configuration, disconnecting GitHub Copilot removes the locally stored LiteLLM Copilot credentials and cancels pending device authorizations. These credentials may also be used by other local applications. This does not revoke the authorization on GitHub; revoke it in GitHub account settings if needed. A running HolmesGPT or other process may retain cached credentials until restarted.
+
 ## Screenshots
 
 ### Investigation workspace

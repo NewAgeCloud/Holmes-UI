@@ -160,15 +160,17 @@ function App() {
 
   useEffect(() => {
     let cancelled = false
-    setContext(selectedId ? null : { estimated_tokens: 0, limit: null, source: null })
-    if (selectedId && !streaming) {
+    if (streaming) return () => { cancelled = true }
+    if (selectedId) {
       void apiFetch<ConversationContext>(`conversations/${encodeURIComponent(selectedId)}/context`)
         .then((result) => { if (!cancelled) setContext(result) })
         .catch(() => { if (!cancelled) setContext(null) })
-    } else if (!selectedId && activeModel && !streaming) {
+    } else if (activeModel) {
       void apiFetch<{ limit: number | null }>(`auth/copilot/context-limit?model=${encodeURIComponent(activeModel)}`)
         .then((result) => { if (!cancelled) setContext({ estimated_tokens: 0, limit: result.limit, source: null }) })
         .catch(() => { if (!cancelled) setContext({ estimated_tokens: 0, limit: null, source: null }) })
+    } else {
+      setContext({ estimated_tokens: 0, limit: null, source: null })
     }
     return () => { cancelled = true }
   }, [selectedId, streaming, activeModel])
@@ -191,6 +193,7 @@ function App() {
     setError('')
     try {
       const detail = await apiFetch<Conversation & { messages: Message[] }>(`conversations/${encodeURIComponent(id)}`)
+      if (id !== selectedId) setContext(null)
       setSelectedId(id)
       setChatModel(detail.model)
       setMessages(detail.messages.map((message) => ({
@@ -206,6 +209,7 @@ function App() {
 
   function newInvestigation() {
     controller.current?.abort()
+    if (selectedId) setContext({ estimated_tokens: 0, limit: null, source: null })
     setSelectedId(null)
     setChatModel(settings?.model ?? '')
     setMobileMenu(false)
@@ -467,7 +471,7 @@ function App() {
             : <SettingsPage settings={settings} updateSettings={setSettings} copilotConnected={health?.copilot ?? false} refreshHealth={refreshHealth} onCopilotDisconnect={() => { quotaRequest.current += 1; setQuota(null) }} />}
         </>
         : onAlerts ? <AlertsPage onAnalyze={analyzeAlert} streaming={streaming} />
-          : <ChatView messages={messages} draft={draft} setDraft={setDraft} sendMessage={sendMessage} streaming={streaming} stopStream={stopStream} error={error} bottomRef={bottomRef} model={activeModel} models={settings?.models ?? []} canChooseModel={!selectedId && messages.length === 0} onModelChange={setChatModel} context={context} />}
+          : <ChatView messages={messages} draft={draft} setDraft={setDraft} sendMessage={sendMessage} streaming={streaming} stopStream={stopStream} error={error} bottomRef={bottomRef} model={activeModel} models={settings?.models ?? []} canChooseModel={!selectedId && messages.length === 0} onModelChange={(model) => { setContext({ estimated_tokens: 0, limit: null, source: null }); setChatModel(model) }} context={context} />}
     </main>
   </div>
 }

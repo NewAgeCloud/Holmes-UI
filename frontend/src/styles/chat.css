@@ -32,6 +32,7 @@
 .message-meta span { color: #68777a; font-family: 'DM Mono', monospace; font-size: 8px; letter-spacing: .7px; }
 .markdown-body { color: #c4cecd; font-size: 12px; line-height: 1.75; overflow-wrap: anywhere; }
 .markdown-body p { margin: 5px 0 10px; }
+.markdown-body img { display: block; max-width: 100%; height: auto; }
 .markdown-body h1, .markdown-body h2, .markdown-body h3, .markdown-body h4 { margin: 17px 0 7px; color: #e8efec; line-height: 1.4; }
 .markdown-body h1 { font-size: 18px; }.markdown-body h2 { font-size: 16px; }.markdown-body h3 { font-size: 14px; }
 .markdown-body ul, .markdown-body ol { padding-left: 20px; margin: 7px 0 12px; }

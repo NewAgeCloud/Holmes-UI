@@ -8,6 +8,7 @@
   "alertsSourceError": "Alerts unavailable for this source",
   "grafanaAlertmanager": "Grafana Alertmanager",
   "alertDatasource": "Datasource",
+  "alertDatasourceDiscovery": "Alertmanager datasource discovery",
   "alertSourceLabel": "Source",
   "alertsEmpty": "No active alerts.",
   "alertUnnamed": "Unnamed alert",

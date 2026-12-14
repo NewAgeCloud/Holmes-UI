@@ -23,7 +23,7 @@ export function AlertsPage({ onAnalyze, streaming }: { onAnalyze: (organization:
   const [updated, setUpdated] = useState<Date | null>(null)
   const active = useRef(false)
   const mounted = useRef(false)
-  const sourceName = (source: string) => source === 'grafana' ? t('grafanaAlertmanager') : source.startsWith('datasource:') ? `${t('alertDatasource')} ${source.slice('datasource:'.length)}` : source
+  const sourceName = (source: string) => source === 'grafana' ? t('grafanaAlertmanager') : source === 'datasource-discovery' ? t('alertDatasourceDiscovery') : source.startsWith('datasource:') ? `${t('alertDatasource')} ${source.slice('datasource:'.length)}` : source
 
   async function refresh(force = false) {
     if (active.current) return

@@ -8,6 +8,7 @@
   "alertsSourceError": "Alertes indisponibles pour cette source",
   "grafanaAlertmanager": "Alertmanager Grafana",
   "alertDatasource": "Datasource",
+  "alertDatasourceDiscovery": "Découverte des datasources Alertmanager",
   "alertSourceLabel": "Source",
   "alertsEmpty": "Aucune alerte en cours.",
   "alertUnnamed": "Alerte sans nom",

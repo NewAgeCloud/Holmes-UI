@@ -8,6 +8,7 @@
   "alertsSourceError": "التنبيهات غير متاحة لهذا المصدر",
   "grafanaAlertmanager": "Alertmanager الخاص بـ Grafana",
   "alertDatasource": "مصدر البيانات",
+  "alertDatasourceDiscovery": "اكتشاف مصادر بيانات Alertmanager",
   "alertSourceLabel": "المصدر",
   "alertsEmpty": "لا توجد تنبيهات نشطة.",
   "alertUnnamed": "تنبيه بلا اسم",

@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 STATE_DIR="${HOME}/.holmes-ui"
-LOG_DIR="${STATE_DIR}/logs"
+LOG_DIR="${HOLMES_UI_LOG_DIR:-${STATE_DIR}/logs}"
 HOLMES_DIR="${HOME}/.holmes"
 HOLMES_REPO_DIR="${HOLMES_REPO_DIR:-${HOME}/holmesgpt}"
 COPILOT_DIR="${HOME}/.config/litellm/github_copilot"

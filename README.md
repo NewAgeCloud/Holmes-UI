@@ -64,7 +64,7 @@ git push origin v1.0.0
 
 The `Production release` GitHub Actions workflow runs `make release` and uploads `holmesgpt-web-ui-<tag>.tar.gz` to the release. The workflow uses the repository-provided `GITHUB_TOKEN`; the workflow's `contents` permission must allow writes. To create only a local bundle without publishing, run `make release` instead.
 
-Open the URL printed by the launcher, for example `http://127.0.0.1:3000`. Press `Ctrl+C` in the launcher terminal to stop the managed processes. Logs, PID files, and the active UI port are stored under `~/.holmes-ui/`.
+Open the URL printed by the launcher, for example `http://127.0.0.1:3000`. Press `Ctrl+C` in the launcher terminal to stop the managed processes. Logs default to `~/.holmes-ui/logs/`; set `HOLMES_UI_LOG_DIR` before starting the launcher to use another directory. The launcher creates the directory if needed, and its service account must have write access. PID files and the active UI port remain under `~/.holmes-ui/`.
 
 The launcher starts HolmesGPT on `127.0.0.1:5050` and FastAPI on the dynamically selected UI port. Grafana and MCP services must already be configured for HolmesGPT independently. Alert listing additionally requires the backend configuration below. To use a HolmesGPT checkout outside `~/holmesgpt`, set `HOLMES_REPO_DIR` before running `make start`. If Holmes is managed externally, set `HOLMES_SERVER_COMMAND` instead.
 
@@ -125,6 +125,7 @@ Create `/etc/holmes-ui.env` with the HolmesGPT settings and any optional overrid
 HOLMES_REPO_DIR=/opt/holmesgpt
 HOLMES_PORT=5050
 HOLMES_UI_PORT=3000
+# HOLMES_UI_LOG_DIR=/var/lib/holmes-ui/logs
 ```
 
 Configure Grafana and its MCP server in the external HolmesGPT deployment. For the Alerts page, also configure the UI backend as described in Grafana alerts above.
@@ -236,6 +237,7 @@ The application first tries Holmes model reload endpoints. If the running Holmes
 - UI settings and Copilot model manifest: `~/.holmes-ui/settings.yaml` and `~/.holmes-ui/copilot-models.yaml`
 - Holmes configuration and model list: `~/.holmes/config.yaml` and `~/.holmes/model_list.yaml`
 - GitHub Copilot/LiteLLM files: `~/.config/litellm/github_copilot/`
-- Logs and PID files: `~/.holmes-ui/logs/` and `~/.holmes-ui/*.pid`
+- Logs: `~/.holmes-ui/logs/` by default, configurable with `HOLMES_UI_LOG_DIR`
+- PID files: `~/.holmes-ui/*.pid`
 
 LiteLLM's `access-token` file contains the raw GitHub OAuth token. `api-key.json` contains the short-lived Copilot token cache (`token`, `expires_at`, and `endpoints.api`). Treat both as secrets; do not commit or share them.

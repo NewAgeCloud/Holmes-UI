@@ -423,6 +423,7 @@ function App() {
     const fields = [
       `- ${t('alertNameLabel')} : ${escapeMarkdown(alertName)}`,
       `- ${t('alertOrganizationLabel')} : ${escapeMarkdown(organization)}`,
+      ...(alert.source ? [`- ${t('alertSourceLabel')} : ${escapeMarkdown(alert.source)}`] : []),
       `- ${t('alertStateLabel')} : ${escapeMarkdown(alert.status.state)}`,
       ...(alert.startsAt ? [`- ${t('alertStartLabel')} : ${escapeMarkdown(alert.startsAt)}`] : []),
       ...(alert.fingerprint ? [`- ${t('alertFingerprintLabel')} : ${escapeMarkdown(alert.fingerprint)}`] : []),

@@ -70,16 +70,16 @@ The launcher starts HolmesGPT on `127.0.0.1:5050` and FastAPI on the dynamically
 
 ## Grafana alerts
 
-The Alerts page lists active Grafana-managed Alertmanager alerts by organization, including suppressed alerts. It refreshes every 60 seconds while open; the backend caches responses for 30 seconds, and the refresh button bypasses the cache. An organization failure is shown separately from an empty alert list. Analyze starts a new HolmesGPT conversation containing the selected alert's organization, labels, annotations, status, fingerprint, and start time. Alert data is saved in conversation history and sent to the configured model and HolmesGPT; do not put secrets in alert labels or annotations.
+The Alerts page lists active alerts from Grafana's built-in Alertmanager and configured Alertmanager data sources by organization, including suppressed alerts. It refreshes every 60 seconds while open; the backend caches responses for 30 seconds, and the refresh button bypasses the cache. Failures are shown per source without hiding alerts from other sources. Analyze starts a new HolmesGPT conversation containing the selected alert's organization, source, labels, annotations, status, fingerprint, and start time. Alert data is saved in conversation history and sent to the configured model and HolmesGPT; do not put secrets in alert labels or annotations.
 
-The UI backend must have network access to each Grafana instance. For each organization, create a Grafana service account token scoped to that organization with read access to its Grafana-managed Alertmanager alerts. Verify permissions and availability of `GET /api/alertmanager/grafana/api/v2/alerts` for your Grafana deployment. External Alertmanager instances and other Grafana alert sources are not queried by this integration. HolmesGPT still needs its own MCP/API access to investigate the relevant organization; the UI's Grafana token is never forwarded to HolmesGPT.
+The UI backend must have network access to each Grafana instance. For each organization, create a Grafana service account token scoped to that organization with read access to its built-in Alertmanager alerts and query access to each configured data source. The backend uses `GET /api/alertmanager/grafana/api/v2/alerts` for the built-in source and `GET /api/datasources/proxy/uid/<UID>/api/v2/alerts` for each external Alertmanager data source. Grafana handles the data source's upstream access and authentication. The proxy requires `datasources:query` permission, and the data source/plugin must support the Alertmanager v2 endpoint; additional Grafana permissions may apply. HolmesGPT still needs its own MCP/API access to investigate the relevant organization; the UI's Grafana token is never forwarded to HolmesGPT.
 
 Create `~/.holmes-ui/grafana.json` on the host running the backend, or set `HOLMES_UI_GRAFANA_CONFIG` to another path. The file is optional; when absent at the default path, no organizations are configured. An explicitly configured missing or invalid file is reported as an error. For example:
 
 ```json
 {
 	"organizations": [
-		{ "id": "team-a", "grafana_url": "https://grafana.example.com", "token_env": "GRAFANA_TEAM_A_TOKEN" },
+		{ "id": "team-a", "grafana_url": "https://grafana.example.com", "token_env": "GRAFANA_TEAM_A_TOKEN", "alertmanager_datasource_uids": ["alertmanager-prod"] },
 		{ "id": "team-b", "grafana_url": "https://grafana.example.com", "token_env": "GRAFANA_TEAM_B_TOKEN" },
 		{ "id": "team-c", "grafana_url": "https://grafana-other.example.com", "token_env": "GRAFANA_TEAM_C_TOKEN" }
 	]
@@ -87,6 +87,8 @@ Create `~/.holmes-ui/grafana.json` on the host running the backend, or set `HOLM
 ```
 
 Set each named environment variable to that organization's token in the backend process environment before starting the application. An `id` must be unique; URLs may include a Grafana subpath, but not credentials, a query, or a fragment. HTTPS is strongly recommended; HTTP is supported for trusted local deployments. Redirects are not followed. Configuration changes are read on the next request and token changes require updating the process environment, typically by restarting the service.
+
+`alertmanager_datasource_uids` is an optional list of Grafana data source UIDs, not their display names. Find each UID in Grafana's data source settings or URL. The built-in Grafana Alertmanager remains enabled by default for existing configurations; set `include_grafana_alertmanager` to `false` for an organization that should query only the listed data sources. At least one source must be enabled. Data source UIDs must be unique within an organization and contain only letters, digits, `_`, or `-` (up to 40 characters). If Grafana returns an error for a data source, check its UID, the token's query permissions, and whether its Alertmanager API supports v2.
 
 Keep the configuration file and secrets out of Git. Inject tokens with your service manager or secret manager, restrict access to environment files and the backend process, and do not enter tokens in the browser or chat. In the systemd deployment below, the existing `/etc/holmes-ui.env` can provide `HOLMES_UI_GRAFANA_CONFIG` and the token variables; protect it as described below. Environment variables can be visible to privileged users and process inspectors, so apply your platform's secret-handling policy.
 
